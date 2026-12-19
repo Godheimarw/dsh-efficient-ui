@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Efficient UI",
+    "description": "Combines left-aligned chat, layout memory and recent sessions in one plugin (file copy/send now ships separately as dsh-copy-send). Open Settings → Efficient UI to toggle each feature with a card switch: changes apply immediately and are saved in this browser, all features are on by default, and turning one off removes its UI changes without a page reload."
+  }
+}

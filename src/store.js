@@ -1,0 +1,132 @@
+/**
+ * 高效UI插件 —— 功能开关存储。
+ *
+ * 开关状态保存在浏览器 localStorage 中（键：dsh-efficient-ui.settings.v1），
+ * 默认全部开启；数据损坏、缺字段或读取失败时都回退为开启。
+ * 同一浏览器的其它标签页通过 storage 事件自动同步。
+ * 快照里另外带 `_storageError` 与 `_errors`（运行时模块错误），供设置页提示。
+ */
+function createEfficientUIStore() {
+  const KEY = 'dsh-efficient-ui.settings.v1'
+
+  const FEATURES = [
+    {
+      id: 'left-align',
+      title: '会话左对齐',
+      description: '把会话列和输入框改为左对齐并共享同一内容矩形，同时提供「记录」页签。',
+    },
+    {
+      id: 'layout-memory',
+      title: '布局记忆',
+      description: '记住左侧栏宽度与折叠状态、右侧面板宽度和底部面板高度，刷新后自动恢复。',
+    },
+    {
+      id: 'session-recent',
+      title: '最近会话',
+      description: '会话列表按最后活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。',
+    },
+  ]
+
+  function defaults() {
+    const value = {}
+    for (const feature of FEATURES) value[feature.id] = true
+    return value
+  }
+
+  function load() {
+    const next = defaults()
+    try {
+      if (typeof localStorage === 'undefined') return next
+      const raw = localStorage.getItem(KEY)
+      if (raw === null || raw === '') return next
+      const parsed = JSON.parse(raw)
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return next
+      for (const feature of FEATURES) {
+        if (typeof parsed[feature.id] === 'boolean') next[feature.id] = parsed[feature.id]
+      }
+    } catch (_) {
+      // 坏数据或隐私模式下按默认值（全部开启）处理。
+    }
+    return next
+  }
+
+  let state = load()
+  let storageError = null
+  let errors = {}
+  let snapshot = { ...state, _storageError: storageError, _errors: errors }
+  const listeners = new Set()
+
+  function publish() {
+    snapshot = { ...state, _storageError: storageError, _errors: { ...errors } }
+    for (const listener of [...listeners]) {
+      try { listener() } catch (error) { console.warn('[dsh-efficient-ui] 开关监听器出错', error) }
+    }
+  }
+
+  function save() {
+    try {
+      if (typeof localStorage === 'undefined') return true
+      localStorage.setItem(KEY, JSON.stringify(state))
+      storageError = null
+      return true
+    } catch (error) {
+      storageError = '无法写入本地存储，本次更改仅在当前页面生效，刷新后可能恢复原状。'
+      console.warn('[dsh-efficient-ui] 开关状态写入失败。', error)
+      return false
+    }
+  }
+
+  function subscribe(listener) {
+    listeners.add(listener)
+    return () => { listeners.delete(listener) }
+  }
+
+  function set(id, value) {
+    if (!(id in state)) return false
+    const next = value === true
+    if (state[id] === next) return true
+    state = { ...state, [id]: next }
+    const saved = save()
+    publish()
+    return saved
+  }
+
+  function setModuleError(id, message) {
+    const next = message === null || message === undefined ? null : String(message)
+    if ((errors[id] ?? null) === next) return
+    const copy = { ...errors }
+    if (next === null) delete copy[id]
+    else copy[id] = next
+    errors = copy
+    publish()
+  }
+
+  function isEnabled(id) {
+    return state[id] !== false
+  }
+
+  function handleStorage(event) {
+    if (event.key !== null && event.key !== KEY) return
+    state = load()
+    storageError = null
+    publish()
+  }
+
+  if (typeof window !== 'undefined') window.addEventListener('storage', handleStorage)
+
+  function dispose() {
+    listeners.clear()
+    if (typeof window !== 'undefined') window.removeEventListener('storage', handleStorage)
+  }
+
+  return {
+    KEY,
+    FEATURES,
+    getSnapshot: () => snapshot,
+    subscribe,
+    set,
+    setModuleError,
+    isEnabled,
+    dispose,
+  }
+}
