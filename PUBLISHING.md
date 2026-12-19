@@ -28,7 +28,12 @@ git remote add origin https://github.com/Godheimarw/dsh-efficient-ui.git
 
 `package.json` 已加入 `repository` / `homepage` / `bugs`，指向 `Godheimarw/dsh-efficient-ui`。
 
-## 第四步：发布到 npm
+## 第四步：发布到 npm（已完成）
+
+- npm 包已发布：https://www.npmjs.com/package/dsh-efficient-ui （1.0.0）
+- 后续发布需要 npm 2FA（OTP）或开启 "Bypass 2FA" 的 Granular Access Token；token 保存在 `~/.config/dsh-efficient-ui/npm-token`。
+
+以下命令保留给以后发新版本：
 
 ```bash
 cd "/data/802_DSH_AI/200_DSH平台/03_插件与补丁/plugins/dsh-efficient-ui"
