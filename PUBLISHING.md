@@ -36,7 +36,7 @@ git remote add origin https://github.com/Godheimarw/dsh-efficient-ui.git
 以下命令保留给以后发新版本：
 
 ```bash
-cd "/data/802_DSH_AI/200_DSH平台/03_插件与补丁/plugins/dsh-efficient-ui"
+cd "/data/602_AI_Project/高效插件开发/dsh-efficient-ui"
 
 # 1. 确认打包内容（应只有 9 个文件）
 npm pack --dry-run

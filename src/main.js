@@ -13,7 +13,7 @@ function applyEfficientUI(ctx, require) {
     { id: 'left-align', plugin: { ...createLeftAlignModule(require, t), name: 'dsh-efficient-ui/left-align' } },
     { id: 'layout-memory', plugin: { ...createLayoutMemoryModule(require), name: 'dsh-efficient-ui/layout-memory' } },
     { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
-    { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t), name: 'dsh-efficient-ui/hero-options' } },
+    { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t, store), name: 'dsh-efficient-ui/hero-options' } },
   ]
 
   const fibers = new Map()

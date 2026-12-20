@@ -29,17 +29,28 @@ const EFFICIENT_UI_MESSAGES = {
     'feature.session-recent.description': '会话列表按最后活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。',
     'feature.hero-options.title': '新会话选项展开',
     'feature.hero-options.description': '在新会话页把全部工作区和模式直接展开在输入框上方，点击胶囊即可切换，不再需要打开下拉菜单。',
+    'feature.heroWorkspace.title': '工作区胶囊行',
+    'feature.heroWorkspace.description': '在新会话页显示工作区选择行；关闭后隐藏该行，不影响其它选项。',
+    'feature.heroMode.title': '模式胶囊行',
+    'feature.heroMode.description': '在新会话页显示模式选择行；关闭后隐藏该行，不影响其它选项。',
+    'feature.heroModel.title': '模型胶囊行',
+    'feature.heroModel.description': '在新会话页显示模型选择行；关闭后隐藏该行，不影响其它选项。',
     'heroOptions.workspaces': '工作区',
     'heroOptions.mode': '模式',
+    'heroOptions.model': '模型',
     'heroOptions.loading': '正在加载工作区…',
     'heroOptions.loadFailed': '加载工作区失败',
     'heroOptions.create': '新建项目',
     'heroOptions.createFailed': '新建项目失败：{detail}',
     'heroOptions.modeFailed': '切换模式失败，请重试',
+    'heroOptions.modelLoading': '正在读取模型…',
+    'heroOptions.modelEmpty': '暂无可用模型',
+    'heroOptions.modelFailed': '切换模型失败，请重试',
     'heroOptions.defaultName': '默认工作区',
     'heroOptions.sectionAria': '新会话选项',
     'heroOptions.workspacesAria': '选择新会话的工作区',
     'heroOptions.modeAria': '选择新会话的模式',
+    'heroOptions.modelAria': '选择新会话的模型',
     'error.storageWriteFailed': '无法写入本地存储，本次更改仅在当前页面生效，刷新后可能恢复原状。',
     'error.moduleStartFailed': '功能模块启动失败，请刷新页面后重试。',
     'error.moduleStartFailedDetail': '功能模块启动失败：{detail}',
@@ -76,17 +87,28 @@ const EFFICIENT_UI_MESSAGES = {
     'feature.session-recent.description': 'Sorts the session list by last activity and shows running and recently finished sessions at the top of the sidebar.',
     'feature.hero-options.title': 'Expand new-session options',
     'feature.hero-options.description': 'Shows every workspace and mode inline above the composer on the new-session page so you can switch with one click instead of opening dropdowns.',
+    'feature.heroWorkspace.title': 'Workspace capsule row',
+    'feature.heroWorkspace.description': 'Show the workspace row on the new-session page. Turning it off hides only this row.',
+    'feature.heroMode.title': 'Mode capsule row',
+    'feature.heroMode.description': 'Show the mode row on the new-session page. Turning it off hides only this row.',
+    'feature.heroModel.title': 'Model capsule row',
+    'feature.heroModel.description': 'Show the model row on the new-session page. Turning it off hides only this row.',
     'heroOptions.workspaces': 'Workspaces',
     'heroOptions.mode': 'Mode',
+    'heroOptions.model': 'Model',
     'heroOptions.loading': 'Loading workspaces…',
     'heroOptions.loadFailed': 'Could not load workspaces',
     'heroOptions.create': 'New project',
     'heroOptions.createFailed': 'Could not create the project: {detail}',
     'heroOptions.modeFailed': 'Could not switch mode. Try again.',
+    'heroOptions.modelLoading': 'Loading models…',
+    'heroOptions.modelEmpty': 'No models available',
+    'heroOptions.modelFailed': 'Could not switch model. Try again.',
     'heroOptions.defaultName': 'Default workspace',
     'heroOptions.sectionAria': 'New session options',
     'heroOptions.workspacesAria': 'Workspace for the new session',
     'heroOptions.modeAria': 'Mode for the new session',
+    'heroOptions.modelAria': 'Model for the new session',
     'error.storageWriteFailed': 'Could not write to local storage. This change applies to the current page only and may be lost after reload.',
     'error.moduleStartFailed': 'Failed to start the feature module. Reload the page and try again.',
     'error.moduleStartFailedDetail': 'Failed to start the feature module: {detail}',
@@ -154,6 +176,9 @@ function createEfficientUIStore() {
     { id: 'layout-memory' },
     { id: 'session-recent' },
     { id: 'hero-options' },
+    { id: 'heroWorkspace' },
+    { id: 'heroMode' },
+    { id: 'heroModel' },
   ]
 
   function defaults() {
@@ -3132,11 +3157,11 @@ function createSessionRecencyModule(require, t) {
 /**
  * 高效UI插件 —— 新会话选项展开模块。
  *
- * 在新会话首页把工作区和模式选择全部展开成紧凑胶囊，放在输入框正上方，
- * 替换原本的工作区/模式下拉菜单。工作区行与模式行相邻排布，尽量紧凑。
+ * 在新会话首页把工作区、模式和模型选择全部展开成紧凑胶囊，放在输入框正上方，
+ * 替换原本的工作区/模式下拉菜单。三行的显隐由设置页的独立开关控制。
  * 模块卸载（关闭开关）时移除 portal 与样式，宿主原生下拉恢复。
  */
-function createHeroOptionsModule(require, t) {
+function createHeroOptionsModule(require, t, heroStore) {
   const React = require('react')
   const ReactDOM = require('react-dom')
   const h = React.createElement
@@ -3164,6 +3189,8 @@ function createHeroOptionsModule(require, t) {
 .wxp-error{margin:0;color:var(--dsw-alias-state-error-primary,#d94838);font-size:12px;line-height:18px;word-break:break-word}
 .wxp-spin{box-sizing:border-box;width:12px;height:12px;flex:none;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);border-top-color:var(--dsw-alias-label-primary);animation:wxp-spin .8s linear infinite}
 @keyframes wxp-spin{to{transform:rotate(360deg)}}
+.wxp-list[hidden]{display:none!important}
+.wxp-list.wxp-collapsed > .wxp-item{display:none!important}
 @media(prefers-reduced-motion:reduce){.wxp-chip{transition:none}.wxp-spin{animation-duration:2.4s}}
 /* 内联选项接管后隐藏宿主原有下拉入口与整行，但保留组件挂载以复用其选择逻辑。 */
 [data-wxp-expanded] > [class*="_heroWorkspaceRow"]{display:none!important}
@@ -3171,6 +3198,9 @@ function createHeroOptionsModule(require, t) {
 [data-wxp-expanded] [data-slot="conversation.hero.agentPreset"]{display:none!important}
 /* 探测隐藏的模式菜单时，绝不把它显示出来。 */
 html[data-wxp-probe] [role="menu"]{display:none!important}
+html[data-wxp-model-probe] [role="menu"],
+html[data-wxp-model-probe] [role="searchbox"],
+html[data-wxp-model-probe] [role="group"][class*="_menu"]{display:none!important}
 `
 
   function wxpGlyph(id, cls) {
@@ -3280,6 +3310,103 @@ html[data-wxp-probe] [role="menu"]{display:none!important}
     })
   }
 
+
+  /** 模型触发按钮：沿用宿主 composer 的选择模型入口。 */
+  function wxpModelTrigger() {
+    return document.querySelector('[data-phase="hero"] button[aria-haspopup="menu"][aria-label*="选择模型"]')
+      ?? document.querySelector('[data-phase="hero"] button[aria-haspopup="menu"][aria-label*="Model"]')
+      ?? null
+  }
+
+  /** 根菜单里包含 data-model-id 的那一项就是「模型」子菜单入口。 */
+  function wxpModelRootCell() {
+    for (const menu of document.querySelectorAll('[role="menu"]')) {
+      const cell = Array.from(menu.querySelectorAll('[role="menuitem"]'))
+        .find(item => item.querySelector('[data-model-id]'))
+      if (cell) return cell
+    }
+    return null
+  }
+
+  /** 模型子菜单的选项；el 仅用于同一浏览器任务内点击，不进入 React 状态。 */
+  function wxpModelOptions() {
+    for (const menu of document.querySelectorAll('[role="menu"]')) {
+      const radios = Array.from(menu.querySelectorAll('[role="menuitemradio"]'))
+      if (radios.length === 0) continue
+      return radios.map((radio) => {
+        const idEl = radio.querySelector('[data-model-id]')
+        const providerEl = radio.querySelector('[data-provider-id]')
+        const group = radio.closest('[role="group"]')
+        const heading = group?.querySelector('[data-menu-group-heading]')
+        return {
+          name: (radio.getAttribute('title') || radio.textContent || '').trim(),
+          providerId: (providerEl?.getAttribute('data-provider-id') ?? idEl?.getAttribute('data-provider-id') ?? ''),
+          modelId: (idEl?.getAttribute('data-model-id') ?? ''),
+          group: (heading?.textContent ?? '').trim(),
+          selected: radio.getAttribute('aria-checked') === 'true',
+          el: radio,
+        }
+      })
+    }
+    return []
+  }
+
+  /** 与模式探测共用队列，避免两个浮层同时打开互相干扰。 */
+
+  /** 串行执行宿主模型菜单操作；探测期间隐藏浮层，避免闪烁。 */
+  function wxpWithModelMenu(task) {
+    const serialize = (fn) => {
+      const run = wxpPresetQueue.then(fn, fn)
+      wxpPresetQueue = run.catch(() => {})
+      return run
+    }
+    return serialize(async () => {
+      const trigger = wxpModelTrigger()
+      if (!trigger) return { ok: false, reason: 'no-trigger' }
+      document.documentElement.setAttribute('data-wxp-model-probe', '')
+      const shouldOpen = trigger.getAttribute('aria-expanded') !== 'true'
+      try {
+        if (shouldOpen) trigger.click()
+        let cell = null
+        for (let i = 0; i < 40 && cell === null; i++) {
+          await wxpWait(16)
+          cell = wxpModelRootCell()
+        }
+        if (!cell) return { ok: false, reason: 'no-model-cell' }
+        cell.click()
+        let options = []
+        for (let i = 0; i < 40 && options.length === 0; i++) {
+          await wxpWait(16)
+          options = wxpModelOptions()
+        }
+        if (options.length === 0) return { ok: false, reason: 'no-options' }
+        return await task(options)
+      } finally {
+        const current = wxpModelTrigger()
+        if (current && current.getAttribute('aria-expanded') === 'true') current.click()
+        await wxpWait(30)
+        document.documentElement.removeAttribute('data-wxp-model-probe')
+      }
+    }).catch((reason) => ({ ok: false, reason: reason instanceof Error ? reason.message : String(reason) }))
+  }
+
+  function wxpProbeModels() {
+    return wxpWithModelMenu(async (options) => ({
+      ok: true,
+      options: options.map(({ name, providerId, modelId, group, selected }) => ({ name, providerId, modelId, group, selected })),
+    }))
+  }
+
+  function wxpChooseModel(providerId, modelId) {
+    return wxpWithModelMenu(async (options) => {
+      const target = options.find(o => o.providerId === providerId && o.modelId === modelId)
+      if (!target) return { ok: false, reason: 'missing-option' }
+      target.el.click()
+      await wxpWait(120)
+      return { ok: true }
+    })
+  }
+
   function HeroOptionsSeat(props) {
     const { useWorkspaces, selectedId, onPick, heroApi } = props
     const tt = typeof props.t === 'function' ? props.t : t
@@ -3290,6 +3417,11 @@ html[data-wxp-probe] [role="menu"]{display:none!important}
     const [modes, setModes] = React.useState([])
     const [modeBusy, setModeBusy] = React.useState(false)
     const [modeError, setModeError] = React.useState(null)
+    const [models, setModels] = React.useState([])
+    const [modelBusy, setModelBusy] = React.useState(false)
+    const [modelLoading, setModelLoading] = React.useState(true)
+    const [modelError, setModelError] = React.useState(null)
+    const [flags, setFlags] = React.useState(() => heroStore ? heroStore.getSnapshot() : {})
     const aliveRef = React.useRef(true)
     const hostRef = React.useRef(null)
 
@@ -3350,6 +3482,30 @@ html[data-wxp-probe] [role="menu"]{display:none!important}
       refreshModes(0)
     }, [refreshModes, selectedId])
 
+    React.useEffect(() => {
+      if (!heroStore) return undefined
+      return heroStore.subscribe(() => setFlags(heroStore.getSnapshot()))
+    }, [])
+
+    const refreshModels = React.useCallback((attempt = 0) => {
+      Promise.resolve(wxpProbeModels()).then((result) => {
+        if (!aliveRef.current) return
+        if (result && result.ok && result.options.length > 0) {
+          setModels(result.options)
+          setModelError(null)
+          setModelLoading(false)
+          return
+        }
+        if (attempt < 8) {
+          setTimeout(() => { if (aliveRef.current) refreshModels(attempt + 1) }, 350)
+        } else {
+          setModelLoading(false)
+        }
+      })
+    }, [])
+
+    React.useEffect(() => { refreshModels(0) }, [refreshModels])
+
     const chooseMode = (index) => {
       if (modeBusy) return
       setModeBusy(true)
@@ -3406,9 +3562,33 @@ html[data-wxp-probe] [role="menu"]{display:none!important}
         .finally(() => { if (aliveRef.current) setBusy(false) })
     }
 
+
+    const chooseModel = (option) => {
+      if (modelBusy) return
+      setModelBusy(true)
+      setModelError(null)
+      Promise.resolve(wxpChooseModel(option.providerId, option.modelId)).then((result) => {
+        if (!aliveRef.current) return
+        if (result && result.ok) {
+          setModels(previous => previous.map(o => ({
+            ...o,
+            selected: o.providerId === option.providerId && o.modelId === option.modelId,
+          })))
+          setTimeout(() => { if (aliveRef.current) refreshModels(0) }, 400)
+        } else {
+          setModelError(tt('heroOptions.modelFailed'))
+        }
+      }).finally(() => { if (aliveRef.current) setModelBusy(false) })
+    }
+
+    const showWorkspace = flags.heroWorkspace !== false
+    const showMode = flags.heroMode !== false
+    const showModel = flags.heroModel !== false
     const state = snapshot.state
     const loading = items.length === 0 && state === 'loading'
     const failed = items.length === 0 && state === 'error'
+    const modelNameCounts = new Map()
+    for (const option of models) modelNameCounts.set(option.name, (modelNameCounts.get(option.name) ?? 0) + 1)
 
     return ReactDOM.createPortal(
       h(React.Fragment, null,
@@ -3419,21 +3599,9 @@ html[data-wxp-probe] [role="menu"]{display:none!important}
             'aria-label': tt('heroOptions.sectionAria'),
             'data-dsh-workspace-expand': '',
           },
-            h('ul', { className: 'wxp-list', role: 'group', 'aria-label': tt('heroOptions.workspacesAria') },
+            h('ul', { className: 'wxp-list' + (showWorkspace ? '' : ' wxp-collapsed'), role: 'group', 'aria-label': tt('heroOptions.workspacesAria') },
               h('li', { className: 'wxp-label-item', 'aria-hidden': true },
                 h('span', { className: 'wxp-label' }, tt('heroOptions.workspaces')),
-              ),
-              h('li', { className: 'wxp-item' },
-                h('button', {
-                  type: 'button',
-                  className: 'wxp-plus',
-                  disabled: busy,
-                  title: tt('heroOptions.create'),
-                  'aria-label': tt('heroOptions.create'),
-                  onClick: createWorkspace,
-                },
-                  busy ? h('span', { className: 'wxp-spin', 'aria-hidden': true }) : wxpGlyph('plus-outline-regular'),
-                ),
               ),
               loading || failed ? null : rows.map((row) => {
                 const selected = row.id === selectedId
@@ -3460,13 +3628,25 @@ html[data-wxp-probe] [role="menu"]{display:none!important}
                   ),
                 )
               }),
+              h('li', { className: 'wxp-item' },
+                h('button', {
+                  type: 'button',
+                  className: 'wxp-plus',
+                  disabled: busy,
+                  title: tt('heroOptions.create'),
+                  'aria-label': tt('heroOptions.create'),
+                  onClick: createWorkspace,
+                },
+                  busy ? h('span', { className: 'wxp-spin', 'aria-hidden': true }) : wxpGlyph('plus-outline-regular'),
+                ),
+              ),
             ),
-            loading
+            loading && showWorkspace
               ? h('p', { className: 'wxp-status', role: 'status' }, tt('heroOptions.loading'))
               : failed
                 ? h('p', { className: 'wxp-status', role: 'status' }, tt('heroOptions.loadFailed'))
                 : null,
-            h('ul', { className: 'wxp-list', role: 'group', 'aria-label': tt('heroOptions.modeAria') },
+            h('ul', { className: 'wxp-list' + (showMode ? '' : ' wxp-collapsed'), role: 'group', 'aria-label': tt('heroOptions.modeAria') },
               h('li', { className: 'wxp-label-item', 'aria-hidden': true },
                 h('span', { className: 'wxp-label' }, tt('heroOptions.mode')),
               ),
@@ -3483,6 +3663,39 @@ html[data-wxp-probe] [role="menu"]{display:none!important}
                 ),
               )),
             ),
+            h('ul', { className: 'wxp-list' + (showModel ? '' : ' wxp-collapsed'), role: 'group', 'aria-label': tt('heroOptions.modelAria') },
+              h('li', { className: 'wxp-label-item', 'aria-hidden': true },
+                h('span', { className: 'wxp-label' }, tt('heroOptions.model')),
+              ),
+              models.map((option) => {
+                const duplicate = (modelNameCounts.get(option.name) ?? 0) > 1
+                const suffix = duplicate ? (option.group || option.providerId) : ''
+                const selected = !!option.selected
+                return h('li', { key: option.providerId + '/' + option.modelId, className: 'wxp-item' },
+                  h('button', {
+                    type: 'button',
+                    className: 'wxp-chip wxp-model',
+                    'data-provider-id': option.providerId,
+                    'data-model-id': option.modelId,
+                    'aria-pressed': selected ? 'true' : 'false',
+                    disabled: modelBusy,
+                    title: option.name + (suffix ? ' · ' + suffix : ''),
+                    onClick: () => chooseModel(option),
+                  },
+                    wxpGlyph('data-outline-regular'),
+                    h('span', { className: 'wxp-name' }, option.name),
+                    suffix ? h('span', { className: 'wxp-suffix' }, suffix) : null,
+                    selected ? wxpGlyph('check-outline-regular', 'wxp-check') : null,
+                  ),
+                )
+              }),
+            ),
+            modelLoading && showModel
+              ? h('p', { className: 'wxp-status', role: 'status' }, tt('heroOptions.modelLoading'))
+              : (!modelLoading && models.length === 0 && showModel)
+                ? h('p', { className: 'wxp-status', role: 'status' }, tt('heroOptions.modelEmpty'))
+                : null,
+
             error ? h('p', { className: 'wxp-error', role: 'alert' }, error) : null,
             modeError ? h('p', { className: 'wxp-error', role: 'alert' }, modeError) : null,
           ),
@@ -3626,7 +3839,7 @@ function applyEfficientUI(ctx, require) {
     { id: 'left-align', plugin: { ...createLeftAlignModule(require, t), name: 'dsh-efficient-ui/left-align' } },
     { id: 'layout-memory', plugin: { ...createLayoutMemoryModule(require), name: 'dsh-efficient-ui/layout-memory' } },
     { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
-    { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t), name: 'dsh-efficient-ui/hero-options' } },
+    { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t, store), name: 'dsh-efficient-ui/hero-options' } },
   ]
 
   const fibers = new Map()

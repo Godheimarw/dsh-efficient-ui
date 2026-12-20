@@ -14,6 +14,9 @@ function createEfficientUIStore() {
     { id: 'layout-memory' },
     { id: 'session-recent' },
     { id: 'hero-options' },
+    { id: 'heroWorkspace' },
+    { id: 'heroMode' },
+    { id: 'heroModel' },
   ]
 
   function defaults() {
