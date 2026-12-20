@@ -8,6 +8,137 @@ window.__ModuleLoader__.load({
     const React = require('react')
 
 /**
+ * 高效UI插件 —— 界面文案字典与语言接入。
+ *
+ * 字典注册到宿主的 Client locale 服务（ctx.locale），跟随
+ * 「设置 → 通用 → 语言」实时切换；当前提供简体中文与英文两套。
+ * 键名与英文文案同时供设置页、记录页签、最近会话浮层使用。
+ */
+const EFFICIENT_UI_NS = 'dsh-efficient-ui'
+
+const EFFICIENT_UI_MESSAGES = {
+  zh: {
+    'settings.label': '高效UI',
+    'settings.title': '高效UI插件',
+    'settings.subtitle': '按需开启以下功能，更改即时生效并保存在本机浏览器。',
+    'feature.left-align.title': '会话左对齐',
+    'feature.left-align.description': '把会话列和输入框改为左对齐并共享同一内容矩形，同时提供「记录」页签。',
+    'feature.layout-memory.title': '布局记忆',
+    'feature.layout-memory.description': '记住左侧栏宽度与折叠状态、右侧面板宽度和底部面板高度，刷新后自动恢复。',
+    'feature.session-recent.title': '最近会话',
+    'feature.session-recent.description': '会话列表按最后活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。',
+    'feature.hero-options.title': '新会话选项展开',
+    'feature.hero-options.description': '在新会话页把全部工作区和模式直接展开在输入框上方，点击胶囊即可切换，不再需要打开下拉菜单。',
+    'heroOptions.workspaces': '工作区',
+    'heroOptions.mode': '模式',
+    'heroOptions.loading': '正在加载工作区…',
+    'heroOptions.loadFailed': '加载工作区失败',
+    'heroOptions.create': '新建项目',
+    'heroOptions.createFailed': '新建项目失败：{detail}',
+    'heroOptions.modeFailed': '切换模式失败，请重试',
+    'heroOptions.defaultName': '默认工作区',
+    'heroOptions.sectionAria': '新会话选项',
+    'heroOptions.workspacesAria': '选择新会话的工作区',
+    'heroOptions.modeAria': '选择新会话的模式',
+    'error.storageWriteFailed': '无法写入本地存储，本次更改仅在当前页面生效，刷新后可能恢复原状。',
+    'error.moduleStartFailed': '功能模块启动失败，请刷新页面后重试。',
+    'error.moduleStartFailedDetail': '功能模块启动失败：{detail}',
+    'records.tab': '记录',
+    'records.count': '共 {count} 轮',
+    'records.loading': '正在加载完整记录…',
+    'records.empty': '暂无记录',
+    'records.noPrompt': '（无提示词预览）',
+    'records.jumpTo': '跳转到第 {turn} 轮',
+    'records.turn': '第 {turn} 轮',
+    'records.errorNotLocated': '未定位到第 {turn} 轮内容，请重试',
+    'records.errorJump': '跳转失败：{detail}',
+    'recency.active': '进行中',
+    'recency.done': '已完成',
+    'recency.justNow': '刚刚',
+    'recency.minutes': '{n} 分',
+    'recency.hours': '{n} 时',
+    'recency.days': '{n} 天',
+    'recency.pending.approval': '待确认',
+    'recency.pending.planReview': '待审计划',
+    'recency.pending.question': '待回答',
+    'recency.pending.waiting': '等待',
+    'recency.doneTitle': '{title} · 已结束，点击查看并清除',
+  },
+  en: {
+    'settings.label': 'Efficient UI',
+    'settings.title': 'Efficient UI plugin',
+    'settings.subtitle': 'Turn features on or off as needed. Changes take effect immediately and are saved in this browser.',
+    'feature.left-align.title': 'Left-aligned chat',
+    'feature.left-align.description': 'Left-aligns the conversation column and composer within a shared content area, and adds a Records tab.',
+    'feature.layout-memory.title': 'Layout memory',
+    'feature.layout-memory.description': 'Remembers the left sidebar width and collapsed state, the right panel width, and the bottom panel height, and restores them after reload.',
+    'feature.session-recent.title': 'Recent sessions',
+    'feature.session-recent.description': 'Sorts the session list by last activity and shows running and recently finished sessions at the top of the sidebar.',
+    'feature.hero-options.title': 'Expand new-session options',
+    'feature.hero-options.description': 'Shows every workspace and mode inline above the composer on the new-session page so you can switch with one click instead of opening dropdowns.',
+    'heroOptions.workspaces': 'Workspaces',
+    'heroOptions.mode': 'Mode',
+    'heroOptions.loading': 'Loading workspaces…',
+    'heroOptions.loadFailed': 'Could not load workspaces',
+    'heroOptions.create': 'New project',
+    'heroOptions.createFailed': 'Could not create the project: {detail}',
+    'heroOptions.modeFailed': 'Could not switch mode. Try again.',
+    'heroOptions.defaultName': 'Default workspace',
+    'heroOptions.sectionAria': 'New session options',
+    'heroOptions.workspacesAria': 'Workspace for the new session',
+    'heroOptions.modeAria': 'Mode for the new session',
+    'error.storageWriteFailed': 'Could not write to local storage. This change applies to the current page only and may be lost after reload.',
+    'error.moduleStartFailed': 'Failed to start the feature module. Reload the page and try again.',
+    'error.moduleStartFailedDetail': 'Failed to start the feature module: {detail}',
+    'records.tab': 'Records',
+    'records.count': 'Turns: {count}',
+    'records.loading': 'Loading full history…',
+    'records.empty': 'No records yet',
+    'records.noPrompt': '(No prompt preview)',
+    'records.jumpTo': 'Jump to turn {turn}',
+    'records.turn': 'Turn {turn}',
+    'records.errorNotLocated': 'Could not locate the content of turn {turn}. Try again.',
+    'records.errorJump': 'Jump failed: {detail}',
+    'recency.active': 'Active',
+    'recency.done': 'Done',
+    'recency.justNow': 'just now',
+    'recency.minutes': '{n}m',
+    'recency.hours': '{n}h',
+    'recency.days': '{n}d',
+    'recency.pending.approval': 'Approval',
+    'recency.pending.planReview': 'Plan review',
+    'recency.pending.question': 'Question',
+    'recency.pending.waiting': 'Waiting',
+    'recency.doneTitle': '{title} · Finished — click to view and clear',
+  },
+}
+
+/**
+ * 注册字典并返回翻译函数。宿主没有 locale 服务时按文档语言做静态回退。
+ * @param ctx - Client 插件上下文。
+ * @returns {(key: string, params?: Record<string, unknown>) => string}
+ */
+function registerEfficientUILocale(ctx) {
+  if (ctx && ctx.locale && typeof ctx.locale.register === 'function' && typeof ctx.locale.bind === 'function') {
+    ctx.effect(() => ctx.locale.register(EFFICIENT_UI_NS, EFFICIENT_UI_MESSAGES), 'dsh-efficient-ui: locale dictionaries')
+    return ctx.locale.bind(EFFICIENT_UI_NS)
+  }
+  const format = (template, params) => {
+    if (!params) return template
+    return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+  }
+  return (key, params) => {
+    const lang = String(
+      (typeof document !== 'undefined' && document.documentElement.lang) ||
+      (typeof navigator !== 'undefined' && navigator.language) || 'en'
+    ).toLowerCase()
+    const dict = lang.startsWith('zh') ? EFFICIENT_UI_MESSAGES.zh : EFFICIENT_UI_MESSAGES.en
+    const template = dict[key] !== undefined ? dict[key] : (EFFICIENT_UI_MESSAGES.en[key] !== undefined ? EFFICIENT_UI_MESSAGES.en[key] : key)
+    return format(template, params)
+  }
+}
+
+/**
  * 高效UI插件 —— 功能开关存储。
  *
  * 开关状态保存在浏览器 localStorage 中（键：dsh-efficient-ui.settings.v1），
@@ -19,21 +150,10 @@ function createEfficientUIStore() {
   const KEY = 'dsh-efficient-ui.settings.v1'
 
   const FEATURES = [
-    {
-      id: 'left-align',
-      title: '会话左对齐',
-      description: '把会话列和输入框改为左对齐并共享同一内容矩形，同时提供「记录」页签。',
-    },
-    {
-      id: 'layout-memory',
-      title: '布局记忆',
-      description: '记住左侧栏宽度与折叠状态、右侧面板宽度和底部面板高度，刷新后自动恢复。',
-    },
-    {
-      id: 'session-recent',
-      title: '最近会话',
-      description: '会话列表按最后活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。',
-    },
+    { id: 'left-align' },
+    { id: 'layout-memory' },
+    { id: 'session-recent' },
+    { id: 'hero-options' },
   ]
 
   function defaults() {
@@ -79,7 +199,8 @@ function createEfficientUIStore() {
       storageError = null
       return true
     } catch (error) {
-      storageError = '无法写入本地存储，本次更改仅在当前页面生效，刷新后可能恢复原状。'
+      // 只存文案键，由设置页按当前宿主语言翻译。
+      storageError = 'error.storageWriteFailed'
       console.warn('[dsh-efficient-ui] 开关状态写入失败。', error)
       return false
     }
@@ -101,8 +222,13 @@ function createEfficientUIStore() {
   }
 
   function setModuleError(id, message) {
-    const next = message === null || message === undefined ? null : String(message)
-    if ((errors[id] ?? null) === next) return
+    // message 可以是文案键字符串、{ key, detail } 对象或 null。
+    const next = message === null || message === undefined
+      ? null
+      : (typeof message === 'string' ? { key: message } : message)
+    const prev = errors[id] ?? null
+    if (prev && next && prev.key === next.key && prev.detail === next.detail) return
+    if (!prev && !next) return
     const copy = { ...errors }
     if (next === null) delete copy[id]
     else copy[id] = next
@@ -141,7 +267,7 @@ function createEfficientUIStore() {
 }
 
 /* dsh-left-chat client extracted into a toggleable module */
-function createLeftAlignModule(require) {
+function createLeftAlignModule(require, t) {
 
     const React = require('react')
     const ACTIVE = ':is([data-phase="active"], [data-content-phase="active"])'
@@ -306,7 +432,8 @@ html[data-lc-rb] [data-lc-frame] [data-side="rightbar"] {
 }
 /* 屏蔽右侧的轮次快速跳转导轨（功能移到上方「记录」页签）。
    保留布局尺寸（只是不可见/不可点），这样宿主内部仍渲染轮次按钮，记录页可以借它做精确跳转。 */
-nav[aria-label="轮次导航"] {
+nav[aria-label="轮次导航"],
+nav[aria-label="Turn navigation"] {
   display: flex !important; /* 覆盖宿主容器查询的 display:none，保住内部按钮渲染 */
   visibility: hidden !important;
   opacity: 0 !important;
@@ -1269,7 +1396,13 @@ nav[aria-label="轮次导航"] {
       const col = findColumn()
       const contentW = readContentWidth(col || card, 640)
       const frameLeft = frame.getBoundingClientRect().left
-      const sideW = Math.max(0, paneLeft - frameLeft)
+      // 左侧轨道必须跟随宿主当前的侧栏宽度，不能拿 paneLeft 反推：
+      // 本模块覆盖了 grid-template-columns，paneLeft 量到的其实是上一次
+      // 写进 --lc-frame-cols 的旧值，拖动左侧栏时会把轨道锁死在原地。
+      // 宿主自己的内联样式始终是最新值（拖动时每帧更新）。
+      const hostCols = frame.style.getPropertyValue('grid-template-columns')
+      const hostFirst = /^\s*([0-9.]+)px\b/.exec(hostCols)
+      const sideW = hostFirst ? parseFloat(hostFirst[1]) : Math.max(0, paneLeft - frameLeft)
       const minRb = 300
       const minCol = 240
       let want
@@ -1387,7 +1520,10 @@ nav[aria-label="轮次导航"] {
     let dragActive = false
     function onPointerDown(e) {
       const t = e && e.target
-      dragActive = !!(t && t.closest && t.closest('[data-width-handle], [data-dcu-width-handle]'))
+      const widthHandle = !!(t && t.closest && t.closest('[data-width-handle], [data-dcu-width-handle]'))
+      const sidebarHandle = !!(t && t.closest && t.closest('[data-side="sidebar"]'))
+      // 右侧栏未打开时宿主自己控制轨道，不必在拖左侧栏时每帧同步。
+      dragActive = widthHandle || (sidebarHandle && rbOverride)
     }
     function onPointerUp() {
       dragActive = false
@@ -1483,7 +1619,22 @@ nav[aria-label="轮次导航"] {
       const ro = new ResizeObserver(schedule)
       const seen = new WeakSet()
 
+      // 左侧栏拖动时宿主只更新 frame 的内联 grid-template-columns（React 状态），
+      // 监听该属性变化，把新的侧栏宽度同步进 --lc-frame-cols，分割线才会跟着走。
+      let frameObserver = null
+      let observedFrame = null
+      const observeFrame = () => {
+        const frame = document.querySelector('[data-lc-frame]')
+        if (frame === observedFrame) return
+        if (frameObserver) frameObserver.disconnect()
+        observedFrame = frame || null
+        if (!frame) return
+        frameObserver = new MutationObserver(() => { if (rbOverride) schedule() })
+        frameObserver.observe(frame, { attributes: true, attributeFilter: ['style'] })
+      }
+
       function observeAll() {
+        observeFrame()
         const col = findColumn()
         const card = document.querySelector('[data-composer-card]')
         const root = card ? findRoot(card) : null
@@ -1515,6 +1666,7 @@ nav[aria-label="轮次导航"] {
       const widthSig = () => {
         const root = document.querySelector('[data-phase]') || document.querySelector('[data-content-phase]')
         const content = document.querySelector('[data-conversation-content]')
+        const frame = document.querySelector('[data-lc-frame]')
         return [
           root ? root.style.getPropertyValue('--dsh-chat-user-width') : '',
           root ? root.style.getPropertyValue('--dcu-hero-chat-width') : '',
@@ -1525,6 +1677,7 @@ nav[aria-label="轮次导航"] {
             const rb = document.querySelector('[data-sidebar-right-panel]')
             return rb ? (rb.getAttribute('data-sidebar-right-open') || '') + '|' + (rb.getAttribute('data-sidebar-right-panel') || '') : ''
           })(),
+          frame ? frame.style.getPropertyValue('grid-template-columns') : '',
         ].join('|')
       }
       let lastWidth = widthSig()
@@ -1543,6 +1696,7 @@ nav[aria-label="轮次导航"] {
         for (const t of bootTimers) clearTimeout(t)
         mo.disconnect()
         ro.disconnect()
+        if (frameObserver) frameObserver.disconnect()
         clearInterval(timer)
         window.removeEventListener('resize', schedule)
         document.removeEventListener('pointerdown', onRightbarDown, true)
@@ -1572,13 +1726,15 @@ nav[aria-label="轮次导航"] {
     /** 把「记录」页签插到宿主页签行「编队」后面并同步激活态（宿主只渲染前 4 个页签）。 */
     function syncRecordsTab() {
       if (disposed) return
+      const recordsLabel = t('records.tab')
+      const recordsLabels = [recordsLabel, '记录', 'Records']
       const tabsEl = document.querySelector('[data-conversation-tabs]')
       if (!tabsEl) return
       const hostTabs = [...tabsEl.querySelectorAll('button[role="tab"]')].filter(b => !b.hasAttribute('data-lc-records-tab'))
       if (hostTabs.length === 0) return
       // 宿主自己把「记录」视图渲染成真实页签时（会话区够宽、可见页签数 >= 5），
       // 不再注入额外按钮，避免出现两个「记录」页签。
-      const hostRecordsTab = hostTabs.find(b => (b.textContent || '').trim() === '记录')
+      const hostRecordsTab = hostTabs.find(b => recordsLabels.includes((b.textContent || '').trim()))
       if (hostRecordsTab) {
         const injected = tabsEl.querySelector('button[data-lc-records-tab]')
         if (injected) injected.remove()
@@ -1607,7 +1763,7 @@ nav[aria-label="轮次导航"] {
         btn.setAttribute('data-lc-records-tab', '1')
         const span = document.createElement('span')
         if (labelClass) span.className = labelClass
-        span.textContent = '记录'
+        span.textContent = recordsLabel
         btn.appendChild(span)
         btn.addEventListener('click', (e) => {
           e.preventDefault()
@@ -1618,6 +1774,9 @@ nav[aria-label="轮次导航"] {
       if (labelClass && btn.firstElementChild && btn.firstElementChild.className !== labelClass) {
         btn.firstElementChild.className = labelClass
       }
+      if (btn.firstElementChild && btn.firstElementChild.textContent !== recordsLabel) {
+        btn.firstElementChild.textContent = recordsLabel
+      }
       btn.className = isActive ? activeClass : baseClass
       btn.setAttribute('aria-selected', isActive ? 'true' : 'false')
       const last = hostTabs[hostTabs.length - 1]
@@ -1627,16 +1786,17 @@ nav[aria-label="轮次导航"] {
     /** 点击注入的「记录」页签：打开宿主「更多会话视图」菜单并点其中的「记录」项。 */
     function selectRecordsView() {
       if (disposed) return
-      const menuBtn = document.querySelector('button.wSkVaW_viewsMore, button[aria-label="更多会话视图"]')
+      const menuBtn = document.querySelector('button.wSkVaW_viewsMore, button[aria-label="更多会话视图"], button[aria-label="More conversation views"]')
       if (!menuBtn) return
       menuBtn.click()
       const start = performance.now()
+      const recordsLabels = [t('records.tab'), '记录', 'Records']
       const tick = () => {
         if (disposed) return
         const menus = [...document.querySelectorAll('[role="menu"]')]
         for (const menu of menus) {
           const item = [...menu.querySelectorAll('button, [role="menuitem"], [role="menuitemradio"]')]
-            .find(e => !e.hasAttribute('data-lc-records-tab') && (e.textContent || '').trim() === '记录')
+            .find(e => !e.hasAttribute('data-lc-records-tab') && recordsLabels.includes((e.textContent || '').trim()))
           if (item) { item.click(); setTimeout(syncRecordsTab, 30); return }
         }
         if (performance.now() - start < 1500) requestAnimationFrame(tick)
@@ -1677,7 +1837,7 @@ nav[aria-label="轮次导航"] {
         const oldestSeq = turns.length ? turns[0].seq : null
         const [loadingFull, setLoadingFull] = React.useState(false)
         const [busyTurn, setBusyTurn] = React.useState(null)
-        const [error, setError] = React.useState('')
+        const [error, setError] = React.useState(null)
         // 打开记录页时后台把历史加载完整，拿到每轮完整提示词（未加载完先显示 turnOutline 的预览）
         React.useEffect(() => {
           if (!session || oldestSeq == null) return
@@ -1716,18 +1876,22 @@ nav[aria-label="轮次导航"] {
         const jump = React.useCallback(async (entry) => {
           if (busyTurn !== null) return
           setBusyTurn(entry.turn)
-          setError('')
+          setError(null)
           try {
             // 切回「对话」页签
             const tabButtons = [...document.querySelectorAll('[data-conversation-tabs] button[role="tab"]')]
-            const chatTab = tabButtons.find(b => (b.textContent || '').trim() === '对话') || tabButtons[0]
+            const chatTab = tabButtons.find(b => {
+              if (b.hasAttribute('data-lc-records-tab')) return false
+              const label = (b.textContent || '').trim()
+              return label === '对话' || label === 'Chat'
+            }) || tabButtons.find(b => !b.hasAttribute('data-lc-records-tab')) || tabButtons[0]
             if (chatTab) chatTab.click()
             // 借宿主隐藏的轮次导轨按钮跳转：它自带未加载历史的分页加载 + 滚动落点校正。
             const idx = turns.findIndex(t => t.turn === entry.turn)
             const start = performance.now()
             let mark = null
             while (performance.now() - start < 4500) {
-              const nav = document.querySelector('nav[aria-label="轮次导航"]')
+              const nav = document.querySelector('nav[aria-label="轮次导航"], nav[aria-label="Turn navigation"]')
               if (nav && idx >= 0) {
                 mark = nav.querySelector('button[data-index="' + idx + '"]')
                 if (!mark) {
@@ -1754,32 +1918,32 @@ nav[aria-label="轮次导航"] {
               .find(el => el.getAttribute('data-chat-flow-kind') === 'user')
               || document.querySelector('[data-chat-turn="' + entry.turn + '"]')
             if (anchor) anchor.scrollIntoView({ behavior: 'auto', block: 'start' })
-            else setError('未定位到第 ' + entry.turn + ' 轮内容，请重试')
+            else setError({ key: 'records.errorNotLocated', params: { turn: entry.turn } })
           } catch (e) {
-            setError('跳转失败：' + (e && e.message ? e.message : String(e)))
+            setError({ key: 'records.errorJump', params: { detail: e && e.message ? e.message : String(e) } })
           } finally {
             setBusyTurn(null)
           }
         }, [busyTurn, session, sessionId, turns])
         return h('div', { className: 'lc-records', 'data-lc-records': '' },
           h('div', { className: 'lc-records-head' },
-            h('span', null, '共 ' + turns.length + ' 轮'),
-            loadingFull ? h('span', { className: 'lc-records-sub' }, '正在加载完整记录…') : null,
+            h('span', null, t('records.count', { count: turns.length })),
+            loadingFull ? h('span', { className: 'lc-records-sub' }, t('records.loading')) : null,
           ),
-          error ? h('div', { className: 'lc-records-err' }, error) : null,
+          error ? h('div', { className: 'lc-records-err' }, t(error.key, error.params)) : null,
           turns.length === 0
-            ? h('div', { className: 'lc-records-empty' }, '暂无记录')
-            : turns.map(t => {
-              const prompt = prompts.get(t.turn) || t.prompt || '（无提示词预览）'
+            ? h('div', { className: 'lc-records-empty' }, t('records.empty'))
+            : turns.map(turn => {
+              const prompt = prompts.get(turn.turn) || turn.prompt || t('records.noPrompt')
               return h('button', {
-                key: t.turn,
+                key: turn.turn,
                 type: 'button',
                 className: 'lc-records-item',
                 disabled: busyTurn !== null,
-                title: '跳转到第 ' + t.turn + ' 轮',
-                onClick: () => { void jump(t) },
+                title: t('records.jumpTo', { turn: turn.turn }),
+                onClick: () => { void jump(turn) },
               },
-                h('span', { className: 'lc-records-round' }, '第 ' + t.turn + ' 轮'),
+                h('span', { className: 'lc-records-round' }, t('records.turn', { turn: turn.turn })),
                 h('span', { className: 'lc-records-prompt' }, prompt),
               )
             }),
@@ -1788,9 +1952,13 @@ nav[aria-label="轮次导航"] {
     }
 
     return {
-      inject: ['slots', 'sessions', 'uiConversation'],
+      inject: ['slots', 'sessions', 'uiConversation', 'locale'],
       apply(ctx) {
         ctx.effect(mount)
+        ctx.effect(() => {
+          if (!ctx.locale || typeof ctx.locale.subscribe !== 'function') return
+          return ctx.locale.subscribe(() => { schedule() })
+        }, 'left-align: locale sync')
         try {
           if (ctx.slots && typeof ctx.slots.inject === 'function') {
             const RecordsView = createRecordsView(ctx)
@@ -1798,7 +1966,8 @@ nav[aria-label="轮次导航"] {
               name: 'conversation.view',
               id: 'lc-records',
               order: 40,
-              label: () => '记录',
+              label: () => t('records.tab'),
+              locale: EFFICIENT_UI_NS,
             }, RecordsView))
           }
         } catch (err) {
@@ -2277,7 +2446,7 @@ function createLayoutMemoryModule(require) {
 }
 
 /* dsh-session-recency client extracted into a toggleable module */
-function createSessionRecencyModule(require) {
+function createSessionRecencyModule(require, t) {
 
     const React = require('react');
     const h = React.createElement;
@@ -2575,17 +2744,17 @@ function createSessionRecencyModule(require) {
     function relative(ts, now) {
       if (!ts || !Number.isFinite(ts)) return '';
       const delta = Math.max(0, now - ts);
-      if (delta < 45000) return '刚刚';
-      if (delta < 3600000) return Math.floor(delta / 60000) + ' 分';
-      if (delta < 86400000) return Math.floor(delta / 3600000) + ' 时';
-      return Math.floor(delta / 86400000) + ' 天';
+      if (delta < 45000) return t('recency.justNow');
+      if (delta < 3600000) return t('recency.minutes', { n: Math.floor(delta / 60000) });
+      if (delta < 86400000) return t('recency.hours', { n: Math.floor(delta / 3600000) });
+      return t('recency.days', { n: Math.floor(delta / 86400000) });
     }
 
     function pendingLabel(kind) {
-      if (kind === 'approval') return '待确认';
-      if (kind === 'plan-review') return '待审计划';
-      if (kind === 'question') return '待回答';
-      return '等待';
+      if (kind === 'approval') return t('recency.pending.approval');
+      if (kind === 'plan-review') return t('recency.pending.planReview');
+      if (kind === 'question') return t('recency.pending.question');
+      return t('recency.pending.waiting');
     }
 
     /* ---- finished-but-unread bookkeeping ------------------------------- */
@@ -2803,8 +2972,8 @@ function createSessionRecencyModule(require) {
       // <header>, not <div>: neighbouring plugins scan `div,section` inside the
       // overlay layer for centred panels and would restyle a div here.
       const head = h('header', { key: 'head', className: 'dsr-head' },
-        half('active', 'dsr-pulse', '进行中', active.length, active.length === 0),
-        half('done', 'dsr-fixed', '已完成', done.length, false),
+        half('active', 'dsr-pulse', t('recency.active'), active.length, active.length === 0),
+        half('done', 'dsr-fixed', t('recency.done'), done.length, false),
       );
 
       const items = [];
@@ -2836,7 +3005,7 @@ function createSessionRecencyModule(require) {
           className: 'dsr-row',
           'data-kind': 'done',
           'data-session-id': row.id,
-          title: row.title + ' · 已结束，点击查看并清除',
+          title: t('recency.doneTitle', { title: row.title }),
           onClick: function () { open(row.id); dismiss(row.id); },
         },
           h('span', { key: 'dot', className: 'dsr-dot', 'aria-hidden': 'true' }),
@@ -2951,6 +3120,7 @@ function createSessionRecencyModule(require) {
             name: 'shell.overlay',
             id: 'dsh-session-recency.panel',
             order: 20,
+            locale: EFFICIENT_UI_NS,
           }, function (kit) {
             return h(ActiveSessionsDock, Object.assign({}, kit, { openSession: openSession }));
           });
@@ -2960,10 +3130,392 @@ function createSessionRecencyModule(require) {
 }
 
 /**
+ * 高效UI插件 —— 新会话选项展开模块。
+ *
+ * 在新会话首页把工作区和模式选择全部展开成紧凑胶囊，放在输入框正上方，
+ * 替换原本的工作区/模式下拉菜单。工作区行与模式行相邻排布，尽量紧凑。
+ * 模块卸载（关闭开关）时移除 portal 与样式，宿主原生下拉恢复。
+ */
+function createHeroOptionsModule(require, t) {
+  const React = require('react')
+  const ReactDOM = require('react-dom')
+  const h = React.createElement
+
+  const WXP_CSS = `
+.wxp-host{display:flex;flex-direction:column;width:100%;min-width:0;box-sizing:border-box}
+.wxp-section{display:flex;flex-direction:column;gap:4px;width:100%;min-width:0;box-sizing:border-box;margin:0 0 8px;padding:0 4px 0 16px;color:var(--dsw-alias-label-primary);font:12px/18px var(--dsw-font-family,var(--ds-font-family-ui,sans-serif))}
+.wxp-list{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0;margin:0;padding:0;list-style:none}
+.wxp-label-item{display:flex;align-items:center;height:28px;flex:none;margin-right:2px}
+.wxp-label{font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.wxp-item{display:contents}
+.wxp-chip{appearance:none;display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:28px;padding:4px 7px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent);border-radius:9px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;line-height:18px;text-align:left;white-space:nowrap;cursor:pointer;transition:background-color 120ms,border-color 120ms;box-sizing:border-box}
+.wxp-chip:hover:not(:disabled),.wxp-chip[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)}
+.wxp-chip[aria-pressed="true"]{font-weight:500;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d6bfe) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#4d6bfe) 38%,transparent)}
+.wxp-chip:focus-visible,.wxp-plus:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:2px}
+.wxp-chip:disabled,.wxp-plus:disabled{opacity:.55;cursor:default}
+.wxp-chip svg{flex:none;width:13px;height:13px;color:var(--dsw-alias-label-secondary)}
+.wxp-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wxp-suffix{flex:none;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));font-size:11px}
+.wxp-chip svg.wxp-check{color:var(--dsw-alias-brand-primary,var(--dsw-alias-label-primary));margin-left:1px}
+.wxp-plus{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px dashed color-mix(in srgb,var(--dsw-alias-label-primary) 14%,transparent);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;box-sizing:border-box}
+.wxp-plus:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent);color:var(--dsw-alias-label-primary)}
+.wxp-plus svg{flex:none;width:13px;height:13px}
+.wxp-status{padding:2px 0;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary))}
+.wxp-error{margin:0;color:var(--dsw-alias-state-error-primary,#d94838);font-size:12px;line-height:18px;word-break:break-word}
+.wxp-spin{box-sizing:border-box;width:12px;height:12px;flex:none;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);border-top-color:var(--dsw-alias-label-primary);animation:wxp-spin .8s linear infinite}
+@keyframes wxp-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.wxp-chip{transition:none}.wxp-spin{animation-duration:2.4s}}
+/* 内联选项接管后隐藏宿主原有下拉入口与整行，但保留组件挂载以复用其选择逻辑。 */
+[data-wxp-expanded] > [class*="_heroWorkspaceRow"]{display:none!important}
+[data-wxp-expanded] [data-slot="conversation.hero.workspace"],
+[data-wxp-expanded] [data-slot="conversation.hero.agentPreset"]{display:none!important}
+/* 探测隐藏的模式菜单时，绝不把它显示出来。 */
+html[data-wxp-probe] [role="menu"]{display:none!important}
+`
+
+  function wxpGlyph(id, cls) {
+    return h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, className: cls, 'aria-hidden': true },
+      h('use', { href: '#dsw-icon-' + id }),
+    )
+  }
+
+  function wxpFindHeroHost(doc) {
+    const phaseOwner = doc.querySelector('[data-phase]')
+    if (phaseOwner && phaseOwner.getAttribute('data-phase') !== 'hero') return null
+    return doc.querySelector('[data-phase="hero"] [class*="composerHero"]')
+      ?? doc.querySelector('[data-phase="hero"] [class*="composerStack"]')
+      ?? null
+  }
+
+  /** 同名工作区用最短的唯一尾部路径段区分。 */
+  function wxpDistinguishingSuffixes(rows) {
+    const map = new Map()
+    const split = (path) => path.split(/([\\/])/)
+    const suffixOf = (parts, count) => parts.slice(-(2 * count - 1)).join('')
+    for (const row of rows) {
+      const peers = rows.filter((other) => other.id !== row.id && other.label === row.label)
+      if (peers.length === 0) continue
+      const parts = split(row.path)
+      let count = 1
+      while (2 * count - 1 < parts.length) {
+        const own = suffixOf(parts, count)
+        if (own !== '' && !peers.some((peer) => suffixOf(split(peer.path), count) === own)) break
+        count += 1
+      }
+      map.set(row.id, suffixOf(parts, count))
+    }
+    return map
+  }
+
+  const wxpWait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+
+  function wxpPresetTrigger() {
+    return document.querySelector('[data-phase="hero"] [data-slot="conversation.hero.agentPreset"] button[aria-haspopup="menu"]')
+  }
+
+  function wxpPresetMenuItems() {
+    for (const menu of document.querySelectorAll('[role="menu"]')) {
+      const items = Array.from(menu.querySelectorAll('[role="menuitem"]'))
+      if (items.some(item => item.querySelector('[class*="_itemName"]'))) return items
+    }
+    return []
+  }
+
+  function wxpReadPresetOptions(items) {
+    return items.map((item) => {
+      const nameEl = item.querySelector('[class*="_itemName"]')
+      const descEl = item.querySelector('[class*="_itemDesc"]')
+      const selected = String(item.className).includes('selected') || !!item.querySelector('svg')
+      return {
+        name: (nameEl?.textContent ?? item.textContent ?? '').trim(),
+        desc: (descEl?.textContent ?? '').trim(),
+        selected,
+      }
+    })
+  }
+
+  let wxpPresetQueue = Promise.resolve()
+
+  /** 串行执行宿主模式菜单操作；菜单打开期间用属性隐藏，避免闪一下下拉。 */
+  function wxpWithPresetMenu(task) {
+    const serialize = (fn) => {
+      const run = wxpPresetQueue.then(fn, fn)
+      wxpPresetQueue = run.catch(() => {})
+      return run
+    }
+    return serialize(async () => {
+      const trigger = wxpPresetTrigger()
+      if (!trigger) return { ok: false, reason: 'no-trigger' }
+      document.documentElement.setAttribute('data-wxp-probe', '')
+      const shouldOpen = trigger.getAttribute('aria-expanded') !== 'true'
+      try {
+        if (shouldOpen) trigger.click()
+        let items = []
+        for (let i = 0; i < 40 && items.length === 0; i++) {
+          await wxpWait(16)
+          items = wxpPresetMenuItems()
+        }
+        if (items.length === 0) return { ok: false, reason: 'no-items' }
+        return await task(items)
+      } finally {
+        const currentTrigger = wxpPresetTrigger()
+        if (currentTrigger && currentTrigger.getAttribute('aria-expanded') === 'true') currentTrigger.click()
+        await wxpWait(30)
+        document.documentElement.removeAttribute('data-wxp-probe')
+      }
+    }).catch((reason) => ({ ok: false, reason: reason instanceof Error ? reason.message : String(reason) }))
+  }
+
+  function wxpProbePresets() {
+    return wxpWithPresetMenu(async (items) => ({ ok: true, options: wxpReadPresetOptions(items) }))
+  }
+
+  function wxpChoosePreset(index) {
+    return wxpWithPresetMenu(async (items) => {
+      const item = items[index]
+      if (!item) return { ok: false, reason: 'missing-item' }
+      item.click()
+      await wxpWait(80)
+      return { ok: true }
+    })
+  }
+
+  function HeroOptionsSeat(props) {
+    const { useWorkspaces, selectedId, onPick, heroApi } = props
+    const tt = typeof props.t === 'function' ? props.t : t
+    const snapshot = useWorkspaces((state) => state)
+    const [target, setTarget] = React.useState(null)
+    const [busy, setBusy] = React.useState(false)
+    const [error, setError] = React.useState(null)
+    const [modes, setModes] = React.useState([])
+    const [modeBusy, setModeBusy] = React.useState(false)
+    const [modeError, setModeError] = React.useState(null)
+    const aliveRef = React.useRef(true)
+    const hostRef = React.useRef(null)
+
+    React.useEffect(() => {
+      const sync = () => setTarget((current) => {
+        const next = wxpFindHeroHost(document)
+        return next === current ? current : next
+      })
+      sync()
+      const observer = new MutationObserver(sync)
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-phase'],
+      })
+      return () => observer.disconnect()
+    }, [])
+
+    React.useLayoutEffect(() => {
+      if (!target) return undefined
+      target.setAttribute('data-wxp-expanded', '')
+      return () => { target.removeAttribute('data-wxp-expanded') }
+    }, [target])
+
+    // 宿主的 composer 插槽经 display:contents 包装，flex order 无法把它放到输入框前面；
+    // 直接把本插件的节点插到 composer bar 之前。
+    React.useLayoutEffect(() => {
+      if (!target) return
+      const host = hostRef.current
+      if (!host || host.parentElement !== target) return
+      const bar = Array.from(target.children)
+        .find(el => el.getAttribute('data-slot') === 'conversation.composer.bar')
+      if (bar && host.nextElementSibling !== bar) target.insertBefore(host, bar)
+    })
+
+    React.useEffect(() => () => {
+      aliveRef.current = false
+    }, [])
+
+    const refreshModes = React.useCallback((attempt = 0) => {
+      Promise.resolve(wxpProbePresets()).then((result) => {
+        if (!aliveRef.current) return
+        if (result && result.ok && result.options.length > 0) {
+          setModes(result.options)
+          setModeError(null)
+          return
+        }
+        if (attempt < 8) {
+          setTimeout(() => {
+            if (aliveRef.current) refreshModes(attempt + 1)
+          }, 350)
+        }
+      })
+    }, [])
+
+    React.useEffect(() => {
+      refreshModes(0)
+    }, [refreshModes, selectedId])
+
+    const chooseMode = (index) => {
+      if (modeBusy) return
+      setModeBusy(true)
+      setModeError(null)
+      Promise.resolve(wxpChoosePreset(index)).then((result) => {
+        if (!aliveRef.current) return
+        if (result && result.ok) {
+          setModes(previous => previous.map((option, i) => ({
+            ...option,
+            selected: i === index,
+          })))
+          setTimeout(() => { if (aliveRef.current) refreshModes(0) }, 400)
+        } else {
+          setModeError(tt('heroOptions.modeFailed'))
+        }
+      }).finally(() => {
+        if (aliveRef.current) setModeBusy(false)
+      })
+    }
+
+    if (!target) return null
+
+    const items = snapshot.items ?? []
+    const defaultName = tt('heroOptions.defaultName')
+    const rows = items.map((workspace) => {
+      const title = typeof workspace.title === 'string' ? workspace.title.trim() : ''
+      return {
+        id: workspace.workspaceId,
+        label: title === '' ? (workspace.path || workspace.workspaceId) : (title === 'default-workspace' ? defaultName : title),
+        path: workspace.path || '',
+      }
+    })
+    const suffixes = wxpDistinguishingSuffixes(rows)
+
+    // 新建项目通过宿主的目录选择与工作区控制器完成。
+    const createWorkspace = () => {
+      if (busy) return
+      setBusy(true)
+      setError(null)
+      Promise.resolve()
+        .then(() => heroApi.pickDirectory())
+        .then((path) => {
+          if (!path) return undefined
+          return heroApi.createWorkspace({ path })
+        })
+        .then((workspace) => {
+          if (workspace && workspace.workspaceId) onPick(workspace.workspaceId)
+        })
+        .catch((reason) => {
+          if (aliveRef.current) {
+            setError(tt('heroOptions.createFailed', { detail: reason instanceof Error ? reason.message : String(reason) }))
+          }
+        })
+        .finally(() => { if (aliveRef.current) setBusy(false) })
+    }
+
+    const state = snapshot.state
+    const loading = items.length === 0 && state === 'loading'
+    const failed = items.length === 0 && state === 'error'
+
+    return ReactDOM.createPortal(
+      h(React.Fragment, null,
+        h('style', { key: 'style' }, WXP_CSS),
+        h('div', { key: 'host', className: 'wxp-host', ref: hostRef },
+          h('section', {
+            className: 'wxp-section',
+            'aria-label': tt('heroOptions.sectionAria'),
+            'data-dsh-workspace-expand': '',
+          },
+            h('ul', { className: 'wxp-list', role: 'group', 'aria-label': tt('heroOptions.workspacesAria') },
+              h('li', { className: 'wxp-label-item', 'aria-hidden': true },
+                h('span', { className: 'wxp-label' }, tt('heroOptions.workspaces')),
+              ),
+              h('li', { className: 'wxp-item' },
+                h('button', {
+                  type: 'button',
+                  className: 'wxp-plus',
+                  disabled: busy,
+                  title: tt('heroOptions.create'),
+                  'aria-label': tt('heroOptions.create'),
+                  onClick: createWorkspace,
+                },
+                  busy ? h('span', { className: 'wxp-spin', 'aria-hidden': true }) : wxpGlyph('plus-outline-regular'),
+                ),
+              ),
+              loading || failed ? null : rows.map((row) => {
+                const selected = row.id === selectedId
+                return h('li', { key: row.id, className: 'wxp-item' },
+                  h('button', {
+                    type: 'button',
+                    className: 'wxp-chip',
+                    'data-workspace-id': row.id,
+                    'aria-pressed': selected ? 'true' : 'false',
+                    disabled: busy,
+                    title: row.path,
+                    onClick: () => {
+                      if (busy) return
+                      setError(null)
+                      onPick(row.id)
+                    },
+                  },
+                    wxpGlyph('folder-close-regular'),
+                    h('span', { className: 'wxp-name' }, row.label),
+                    suffixes.has(row.id)
+                      ? h('span', { className: 'wxp-suffix' }, suffixes.get(row.id))
+                      : null,
+                    selected ? wxpGlyph('check-outline-regular', 'wxp-check') : null,
+                  ),
+                )
+              }),
+            ),
+            loading
+              ? h('p', { className: 'wxp-status', role: 'status' }, tt('heroOptions.loading'))
+              : failed
+                ? h('p', { className: 'wxp-status', role: 'status' }, tt('heroOptions.loadFailed'))
+                : null,
+            h('ul', { className: 'wxp-list', role: 'group', 'aria-label': tt('heroOptions.modeAria') },
+              h('li', { className: 'wxp-label-item', 'aria-hidden': true },
+                h('span', { className: 'wxp-label' }, tt('heroOptions.mode')),
+              ),
+              modes.map((option, index) => h('li', { key: index, className: 'wxp-item' },
+                h('button', {
+                  type: 'button',
+                  className: 'wxp-chip wxp-mode',
+                  'aria-pressed': option.selected ? 'true' : 'false',
+                  disabled: modeBusy,
+                  title: option.desc || option.name,
+                  onClick: () => chooseMode(index),
+                },
+                  h('span', { className: 'wxp-name' }, option.name),
+                ),
+              )),
+            ),
+            error ? h('p', { className: 'wxp-error', role: 'alert' }, error) : null,
+            modeError ? h('p', { className: 'wxp-error', role: 'alert' }, modeError) : null,
+          ),
+        ),
+      ),
+      target,
+    )
+  }
+
+  return {
+    name: 'dsh-efficient-ui/hero-options',
+    inject: ['slots', 'locale', 'uiWorkspace', 'workspaces'],
+    apply(ctx) {
+      const heroApi = {
+        pickDirectory: () => ctx.uiWorkspace.pickDirectory(),
+        createWorkspace: (input) => ctx.workspaces.create(input),
+      }
+      const Seat = (props) => h(HeroOptionsSeat, { ...props, heroApi })
+      ctx.slots.inject('conversation.hero.workspace', () => ctx.slots.register({
+        name: 'conversation.hero.workspace',
+        id: 'dsh-efficient-ui-hero-options',
+        priority: -1000,
+        locale: EFFICIENT_UI_NS,
+      }, Seat))
+    },
+  }
+}
+
+/**
  * 高效UI插件 —— 设置页面与导航图标。
  * 使用宿主主题 token，不依赖任何 Harness Client 包；页面以卡片列表展示每个功能开关。
  */
-function createEfficientUISettings(React, store) {
+function createEfficientUISettings(React, store, t) {
   const h = React.createElement
 
   const CSS = `
@@ -2987,29 +3539,38 @@ function createEfficientUISettings(React, store) {
 @media (prefers-reduced-motion:reduce){.eu-switch-thumb{transition:none}}
 `
 
-  function SettingsPage() {
+  function SettingsPage(props) {
+    const tr = props && typeof props.t === 'function' ? props.t : t
     const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
     const storageError = state._storageError
     const errors = state._errors || {}
+    const errorText = (error) => {
+      if (!error) return null
+      if (typeof error === 'string') return tr(error)
+      const detail = error.detail === undefined || error.detail === null ? undefined : String(error.detail)
+      return tr(error.key, detail === undefined ? undefined : { detail })
+    }
     return h('div', { className: 'eu-page', 'data-testid': 'dsh-efficient-ui-settings' },
       h('style', { key: 'css' }, CSS),
       h('header', { key: 'head', className: 'eu-head' },
-        h('h2', { key: 'title', className: 'eu-title' }, '高效UI插件'),
-        h('p', { key: 'subtitle', className: 'eu-subtitle' }, '按需开启以下功能，更改即时生效并保存在本机浏览器。'),
+        h('h2', { key: 'title', className: 'eu-title' }, tr('settings.title')),
+        h('p', { key: 'subtitle', className: 'eu-subtitle' }, tr('settings.subtitle')),
       ),
       storageError
-        ? h('p', { key: 'alert', role: 'alert', className: 'eu-alert' }, storageError)
+        ? h('p', { key: 'alert', role: 'alert', className: 'eu-alert' }, errorText(storageError))
         : null,
       h('div', { key: 'list', className: 'eu-list' },
         store.FEATURES.map((feature) => {
           const checked = state[feature.id] !== false
           const titleId = 'eu-title-' + feature.id
           const descId = 'eu-desc-' + feature.id
-          const error = errors[feature.id]
+          const error = errorText(errors[feature.id])
+          const title = tr('feature.' + feature.id + '.title')
+          const description = tr('feature.' + feature.id + '.description')
           return h('section', { key: feature.id, className: 'eu-card', 'data-feature': feature.id },
             h('div', { key: 'text', className: 'eu-text' },
-              h('h3', { key: 'title', id: titleId, className: 'eu-card-title' }, feature.title),
-              h('p', { key: 'desc', id: descId, className: 'eu-card-desc' }, feature.description),
+              h('h3', { key: 'title', id: titleId, className: 'eu-card-title' }, title),
+              h('p', { key: 'desc', id: descId, className: 'eu-card-desc' }, description),
               error
                 ? h('p', { key: 'error', role: 'alert', className: 'eu-card-error' }, error)
                 : null,
@@ -3053,17 +3614,19 @@ function createEfficientUISettings(React, store) {
 /**
  * 高效UI插件 —— Client 主入口。
  *
- * 三个功能各自是一个独立的 Cordis 子插件（位于 src/modules），
+ * 各功能是一个独立的 Cordis 子插件（位于 src/modules），
  * 开关状态由 localStorage 保存；切换开关时即时挂载或卸载对应子插件。
  * 设置页面注册到宿主 settings.section 槽位。
  */
 function applyEfficientUI(ctx, require) {
+  const t = registerEfficientUILocale(ctx)
   const store = createEfficientUIStore()
 
   const MODULES = [
-    { id: 'left-align', plugin: { ...createLeftAlignModule(require), name: 'dsh-efficient-ui/left-align' } },
+    { id: 'left-align', plugin: { ...createLeftAlignModule(require, t), name: 'dsh-efficient-ui/left-align' } },
     { id: 'layout-memory', plugin: { ...createLayoutMemoryModule(require), name: 'dsh-efficient-ui/layout-memory' } },
-    { id: 'session-recent', plugin: { ...createSessionRecencyModule(require), name: 'dsh-efficient-ui/session-recent' } },
+    { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
+    { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t), name: 'dsh-efficient-ui/hero-options' } },
   ]
 
   const fibers = new Map()
@@ -3072,11 +3635,11 @@ function applyEfficientUI(ctx, require) {
     Promise.resolve(fiber).then(() => {
       if (fibers.get(mod.id) !== fiber) return
       // FiberState.FAILED === 3
-      if (fiber.state === 3) store.setModuleError(mod.id, '功能模块启动失败，请刷新页面后重试。')
+      if (fiber.state === 3) store.setModuleError(mod.id, { key: 'error.moduleStartFailed' })
       else store.setModuleError(mod.id, null)
     }).catch((error) => {
       if (fibers.get(mod.id) === fiber) {
-        store.setModuleError(mod.id, '功能模块启动失败：' + String(error?.message ?? error))
+        store.setModuleError(mod.id, { key: 'error.moduleStartFailedDetail', detail: String(error?.message ?? error) })
       }
     })
   }
@@ -3092,7 +3655,7 @@ function applyEfficientUI(ctx, require) {
           reportFailure(mod, created)
         } catch (error) {
           console.error('[dsh-efficient-ui] 启用模块失败：' + mod.id, error)
-          store.setModuleError(mod.id, '功能模块启动失败：' + String(error?.message ?? error))
+          store.setModuleError(mod.id, { key: 'error.moduleStartFailedDetail', detail: String(error?.message ?? error) })
         }
       } else if (!enabled && fiber !== undefined) {
         fibers.delete(mod.id)
@@ -3122,13 +3685,14 @@ function applyEfficientUI(ctx, require) {
     }
   }, 'dsh-efficient-ui: feature modules')
 
-  const { SettingsPage, SettingsIcon } = createEfficientUISettings(React, store)
+  const { SettingsPage, SettingsIcon } = createEfficientUISettings(React, store, t)
 
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'dsh-efficient-ui',
     order: 35,
-    label: () => '高效UI',
+    label: () => t('settings.label'),
+    locale: EFFICIENT_UI_NS,
   }, SettingsPage))
 
   ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
@@ -3138,7 +3702,7 @@ function applyEfficientUI(ctx, require) {
 }
 
     return {
-      inject: ['slots'],
+      inject: ['slots', 'locale'],
       apply(ctx) {
         applyEfficientUI(ctx, require)
       },

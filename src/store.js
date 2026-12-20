@@ -10,21 +10,10 @@ function createEfficientUIStore() {
   const KEY = 'dsh-efficient-ui.settings.v1'
 
   const FEATURES = [
-    {
-      id: 'left-align',
-      title: '会话左对齐',
-      description: '把会话列和输入框改为左对齐并共享同一内容矩形，同时提供「记录」页签。',
-    },
-    {
-      id: 'layout-memory',
-      title: '布局记忆',
-      description: '记住左侧栏宽度与折叠状态、右侧面板宽度和底部面板高度，刷新后自动恢复。',
-    },
-    {
-      id: 'session-recent',
-      title: '最近会话',
-      description: '会话列表按最后活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。',
-    },
+    { id: 'left-align' },
+    { id: 'layout-memory' },
+    { id: 'session-recent' },
+    { id: 'hero-options' },
   ]
 
   function defaults() {
@@ -70,7 +59,8 @@ function createEfficientUIStore() {
       storageError = null
       return true
     } catch (error) {
-      storageError = '无法写入本地存储，本次更改仅在当前页面生效，刷新后可能恢复原状。'
+      // 只存文案键，由设置页按当前宿主语言翻译。
+      storageError = 'error.storageWriteFailed'
       console.warn('[dsh-efficient-ui] 开关状态写入失败。', error)
       return false
     }
@@ -92,8 +82,13 @@ function createEfficientUIStore() {
   }
 
   function setModuleError(id, message) {
-    const next = message === null || message === undefined ? null : String(message)
-    if ((errors[id] ?? null) === next) return
+    // message 可以是文案键字符串、{ key, detail } 对象或 null。
+    const next = message === null || message === undefined
+      ? null
+      : (typeof message === 'string' ? { key: message } : message)
+    const prev = errors[id] ?? null
+    if (prev && next && prev.key === next.key && prev.detail === next.detail) return
+    if (!prev && !next) return
     const copy = { ...errors }
     if (next === null) delete copy[id]
     else copy[id] = next

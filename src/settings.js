@@ -2,7 +2,7 @@
  * 高效UI插件 —— 设置页面与导航图标。
  * 使用宿主主题 token，不依赖任何 Harness Client 包；页面以卡片列表展示每个功能开关。
  */
-function createEfficientUISettings(React, store) {
+function createEfficientUISettings(React, store, t) {
   const h = React.createElement
 
   const CSS = `
@@ -26,29 +26,38 @@ function createEfficientUISettings(React, store) {
 @media (prefers-reduced-motion:reduce){.eu-switch-thumb{transition:none}}
 `
 
-  function SettingsPage() {
+  function SettingsPage(props) {
+    const tr = props && typeof props.t === 'function' ? props.t : t
     const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
     const storageError = state._storageError
     const errors = state._errors || {}
+    const errorText = (error) => {
+      if (!error) return null
+      if (typeof error === 'string') return tr(error)
+      const detail = error.detail === undefined || error.detail === null ? undefined : String(error.detail)
+      return tr(error.key, detail === undefined ? undefined : { detail })
+    }
     return h('div', { className: 'eu-page', 'data-testid': 'dsh-efficient-ui-settings' },
       h('style', { key: 'css' }, CSS),
       h('header', { key: 'head', className: 'eu-head' },
-        h('h2', { key: 'title', className: 'eu-title' }, '高效UI插件'),
-        h('p', { key: 'subtitle', className: 'eu-subtitle' }, '按需开启以下功能，更改即时生效并保存在本机浏览器。'),
+        h('h2', { key: 'title', className: 'eu-title' }, tr('settings.title')),
+        h('p', { key: 'subtitle', className: 'eu-subtitle' }, tr('settings.subtitle')),
       ),
       storageError
-        ? h('p', { key: 'alert', role: 'alert', className: 'eu-alert' }, storageError)
+        ? h('p', { key: 'alert', role: 'alert', className: 'eu-alert' }, errorText(storageError))
         : null,
       h('div', { key: 'list', className: 'eu-list' },
         store.FEATURES.map((feature) => {
           const checked = state[feature.id] !== false
           const titleId = 'eu-title-' + feature.id
           const descId = 'eu-desc-' + feature.id
-          const error = errors[feature.id]
+          const error = errorText(errors[feature.id])
+          const title = tr('feature.' + feature.id + '.title')
+          const description = tr('feature.' + feature.id + '.description')
           return h('section', { key: feature.id, className: 'eu-card', 'data-feature': feature.id },
             h('div', { key: 'text', className: 'eu-text' },
-              h('h3', { key: 'title', id: titleId, className: 'eu-card-title' }, feature.title),
-              h('p', { key: 'desc', id: descId, className: 'eu-card-desc' }, feature.description),
+              h('h3', { key: 'title', id: titleId, className: 'eu-card-title' }, title),
+              h('p', { key: 'desc', id: descId, className: 'eu-card-desc' }, description),
               error
                 ? h('p', { key: 'error', role: 'alert', className: 'eu-card-error' }, error)
                 : null,

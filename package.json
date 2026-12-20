@@ -1,6 +1,6 @@
 {
   "name": "dsh-efficient-ui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": false,
   "type": "module",
   "license": "MIT",
@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/Godheimarw/dsh-efficient-ui/issues"
   },
-  "description": "高效UI插件：会话左对齐、布局记忆、最近会话三合一，提供带独立开关的设置页。 · Left-aligns chat, remembers layout, and surfaces recent sessions, with per-feature switches.",
+  "description": "DSH 界面增强插件：会话左对齐、布局记忆、最近会话与新会话选项展开，可在设置中逐项开关。 · Optional UI enhancements for DSH with per-feature switches.",
   "keywords": [
     "deepseek",
     "deepseek-harness",
@@ -23,7 +23,9 @@
     "efficient-ui",
     "left-align",
     "layout-memory",
-    "session-recency"
+    "session-recency",
+    "new-session-options",
+    "workspace-picker"
   ],
   "main": "index.js",
   "exports": {

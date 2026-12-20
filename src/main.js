@@ -1,17 +1,19 @@
 /**
  * 高效UI插件 —— Client 主入口。
  *
- * 三个功能各自是一个独立的 Cordis 子插件（位于 src/modules），
+ * 各功能是一个独立的 Cordis 子插件（位于 src/modules），
  * 开关状态由 localStorage 保存；切换开关时即时挂载或卸载对应子插件。
  * 设置页面注册到宿主 settings.section 槽位。
  */
 function applyEfficientUI(ctx, require) {
+  const t = registerEfficientUILocale(ctx)
   const store = createEfficientUIStore()
 
   const MODULES = [
-    { id: 'left-align', plugin: { ...createLeftAlignModule(require), name: 'dsh-efficient-ui/left-align' } },
+    { id: 'left-align', plugin: { ...createLeftAlignModule(require, t), name: 'dsh-efficient-ui/left-align' } },
     { id: 'layout-memory', plugin: { ...createLayoutMemoryModule(require), name: 'dsh-efficient-ui/layout-memory' } },
-    { id: 'session-recent', plugin: { ...createSessionRecencyModule(require), name: 'dsh-efficient-ui/session-recent' } },
+    { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
+    { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t), name: 'dsh-efficient-ui/hero-options' } },
   ]
 
   const fibers = new Map()
@@ -20,11 +22,11 @@ function applyEfficientUI(ctx, require) {
     Promise.resolve(fiber).then(() => {
       if (fibers.get(mod.id) !== fiber) return
       // FiberState.FAILED === 3
-      if (fiber.state === 3) store.setModuleError(mod.id, '功能模块启动失败，请刷新页面后重试。')
+      if (fiber.state === 3) store.setModuleError(mod.id, { key: 'error.moduleStartFailed' })
       else store.setModuleError(mod.id, null)
     }).catch((error) => {
       if (fibers.get(mod.id) === fiber) {
-        store.setModuleError(mod.id, '功能模块启动失败：' + String(error?.message ?? error))
+        store.setModuleError(mod.id, { key: 'error.moduleStartFailedDetail', detail: String(error?.message ?? error) })
       }
     })
   }
@@ -40,7 +42,7 @@ function applyEfficientUI(ctx, require) {
           reportFailure(mod, created)
         } catch (error) {
           console.error('[dsh-efficient-ui] 启用模块失败：' + mod.id, error)
-          store.setModuleError(mod.id, '功能模块启动失败：' + String(error?.message ?? error))
+          store.setModuleError(mod.id, { key: 'error.moduleStartFailedDetail', detail: String(error?.message ?? error) })
         }
       } else if (!enabled && fiber !== undefined) {
         fibers.delete(mod.id)
@@ -70,13 +72,14 @@ function applyEfficientUI(ctx, require) {
     }
   }, 'dsh-efficient-ui: feature modules')
 
-  const { SettingsPage, SettingsIcon } = createEfficientUISettings(React, store)
+  const { SettingsPage, SettingsIcon } = createEfficientUISettings(React, store, t)
 
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'dsh-efficient-ui',
     order: 35,
-    label: () => '高效UI',
+    label: () => t('settings.label'),
+    locale: EFFICIENT_UI_NS,
   }, SettingsPage))
 
   ctx.slots.inject('settings.section.icon', () => ctx.slots.register({

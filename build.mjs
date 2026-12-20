@@ -10,10 +10,12 @@ const here = dirname(fileURLToPath(import.meta.url))
 const read = (p) => readFileSync(join(here, p), 'utf8')
 
 const parts = [
+  read('src/i18n.js'),
   read('src/store.js'),
   read('src/modules/left-align.js'),
   read('src/modules/layout-memory.js'),
   read('src/modules/session-recency.js'),
+  read('src/modules/hero-options.js'),
   read('src/settings.js'),
   read('src/main.js'),
 ]
@@ -30,7 +32,7 @@ window.__ModuleLoader__.load({
 ${parts.map((p) => p.trimEnd()).join('\n\n')}
 
     return {
-      inject: ['slots'],
+      inject: ['slots', 'locale'],
       apply(ctx) {
         applyEfficientUI(ctx, require)
       },

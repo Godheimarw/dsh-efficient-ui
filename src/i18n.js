@@ -1,0 +1,130 @@
+/**
+ * 高效UI插件 —— 界面文案字典与语言接入。
+ *
+ * 字典注册到宿主的 Client locale 服务（ctx.locale），跟随
+ * 「设置 → 通用 → 语言」实时切换；当前提供简体中文与英文两套。
+ * 键名与英文文案同时供设置页、记录页签、最近会话浮层使用。
+ */
+const EFFICIENT_UI_NS = 'dsh-efficient-ui'
+
+const EFFICIENT_UI_MESSAGES = {
+  zh: {
+    'settings.label': '高效UI',
+    'settings.title': '高效UI插件',
+    'settings.subtitle': '按需开启以下功能，更改即时生效并保存在本机浏览器。',
+    'feature.left-align.title': '会话左对齐',
+    'feature.left-align.description': '把会话列和输入框改为左对齐并共享同一内容矩形，同时提供「记录」页签。',
+    'feature.layout-memory.title': '布局记忆',
+    'feature.layout-memory.description': '记住左侧栏宽度与折叠状态、右侧面板宽度和底部面板高度，刷新后自动恢复。',
+    'feature.session-recent.title': '最近会话',
+    'feature.session-recent.description': '会话列表按最后活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。',
+    'feature.hero-options.title': '新会话选项展开',
+    'feature.hero-options.description': '在新会话页把全部工作区和模式直接展开在输入框上方，点击胶囊即可切换，不再需要打开下拉菜单。',
+    'heroOptions.workspaces': '工作区',
+    'heroOptions.mode': '模式',
+    'heroOptions.loading': '正在加载工作区…',
+    'heroOptions.loadFailed': '加载工作区失败',
+    'heroOptions.create': '新建项目',
+    'heroOptions.createFailed': '新建项目失败：{detail}',
+    'heroOptions.modeFailed': '切换模式失败，请重试',
+    'heroOptions.defaultName': '默认工作区',
+    'heroOptions.sectionAria': '新会话选项',
+    'heroOptions.workspacesAria': '选择新会话的工作区',
+    'heroOptions.modeAria': '选择新会话的模式',
+    'error.storageWriteFailed': '无法写入本地存储，本次更改仅在当前页面生效，刷新后可能恢复原状。',
+    'error.moduleStartFailed': '功能模块启动失败，请刷新页面后重试。',
+    'error.moduleStartFailedDetail': '功能模块启动失败：{detail}',
+    'records.tab': '记录',
+    'records.count': '共 {count} 轮',
+    'records.loading': '正在加载完整记录…',
+    'records.empty': '暂无记录',
+    'records.noPrompt': '（无提示词预览）',
+    'records.jumpTo': '跳转到第 {turn} 轮',
+    'records.turn': '第 {turn} 轮',
+    'records.errorNotLocated': '未定位到第 {turn} 轮内容，请重试',
+    'records.errorJump': '跳转失败：{detail}',
+    'recency.active': '进行中',
+    'recency.done': '已完成',
+    'recency.justNow': '刚刚',
+    'recency.minutes': '{n} 分',
+    'recency.hours': '{n} 时',
+    'recency.days': '{n} 天',
+    'recency.pending.approval': '待确认',
+    'recency.pending.planReview': '待审计划',
+    'recency.pending.question': '待回答',
+    'recency.pending.waiting': '等待',
+    'recency.doneTitle': '{title} · 已结束，点击查看并清除',
+  },
+  en: {
+    'settings.label': 'Efficient UI',
+    'settings.title': 'Efficient UI plugin',
+    'settings.subtitle': 'Turn features on or off as needed. Changes take effect immediately and are saved in this browser.',
+    'feature.left-align.title': 'Left-aligned chat',
+    'feature.left-align.description': 'Left-aligns the conversation column and composer within a shared content area, and adds a Records tab.',
+    'feature.layout-memory.title': 'Layout memory',
+    'feature.layout-memory.description': 'Remembers the left sidebar width and collapsed state, the right panel width, and the bottom panel height, and restores them after reload.',
+    'feature.session-recent.title': 'Recent sessions',
+    'feature.session-recent.description': 'Sorts the session list by last activity and shows running and recently finished sessions at the top of the sidebar.',
+    'feature.hero-options.title': 'Expand new-session options',
+    'feature.hero-options.description': 'Shows every workspace and mode inline above the composer on the new-session page so you can switch with one click instead of opening dropdowns.',
+    'heroOptions.workspaces': 'Workspaces',
+    'heroOptions.mode': 'Mode',
+    'heroOptions.loading': 'Loading workspaces…',
+    'heroOptions.loadFailed': 'Could not load workspaces',
+    'heroOptions.create': 'New project',
+    'heroOptions.createFailed': 'Could not create the project: {detail}',
+    'heroOptions.modeFailed': 'Could not switch mode. Try again.',
+    'heroOptions.defaultName': 'Default workspace',
+    'heroOptions.sectionAria': 'New session options',
+    'heroOptions.workspacesAria': 'Workspace for the new session',
+    'heroOptions.modeAria': 'Mode for the new session',
+    'error.storageWriteFailed': 'Could not write to local storage. This change applies to the current page only and may be lost after reload.',
+    'error.moduleStartFailed': 'Failed to start the feature module. Reload the page and try again.',
+    'error.moduleStartFailedDetail': 'Failed to start the feature module: {detail}',
+    'records.tab': 'Records',
+    'records.count': 'Turns: {count}',
+    'records.loading': 'Loading full history…',
+    'records.empty': 'No records yet',
+    'records.noPrompt': '(No prompt preview)',
+    'records.jumpTo': 'Jump to turn {turn}',
+    'records.turn': 'Turn {turn}',
+    'records.errorNotLocated': 'Could not locate the content of turn {turn}. Try again.',
+    'records.errorJump': 'Jump failed: {detail}',
+    'recency.active': 'Active',
+    'recency.done': 'Done',
+    'recency.justNow': 'just now',
+    'recency.minutes': '{n}m',
+    'recency.hours': '{n}h',
+    'recency.days': '{n}d',
+    'recency.pending.approval': 'Approval',
+    'recency.pending.planReview': 'Plan review',
+    'recency.pending.question': 'Question',
+    'recency.pending.waiting': 'Waiting',
+    'recency.doneTitle': '{title} · Finished — click to view and clear',
+  },
+}
+
+/**
+ * 注册字典并返回翻译函数。宿主没有 locale 服务时按文档语言做静态回退。
+ * @param ctx - Client 插件上下文。
+ * @returns {(key: string, params?: Record<string, unknown>) => string}
+ */
+function registerEfficientUILocale(ctx) {
+  if (ctx && ctx.locale && typeof ctx.locale.register === 'function' && typeof ctx.locale.bind === 'function') {
+    ctx.effect(() => ctx.locale.register(EFFICIENT_UI_NS, EFFICIENT_UI_MESSAGES), 'dsh-efficient-ui: locale dictionaries')
+    return ctx.locale.bind(EFFICIENT_UI_NS)
+  }
+  const format = (template, params) => {
+    if (!params) return template
+    return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+  }
+  return (key, params) => {
+    const lang = String(
+      (typeof document !== 'undefined' && document.documentElement.lang) ||
+      (typeof navigator !== 'undefined' && navigator.language) || 'en'
+    ).toLowerCase()
+    const dict = lang.startsWith('zh') ? EFFICIENT_UI_MESSAGES.zh : EFFICIENT_UI_MESSAGES.en
+    const template = dict[key] !== undefined ? dict[key] : (EFFICIENT_UI_MESSAGES.en[key] !== undefined ? EFFICIENT_UI_MESSAGES.en[key] : key)
+    return format(template, params)
+  }
+}

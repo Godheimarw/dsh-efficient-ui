@@ -1,7 +1,7 @@
 # dsh-efficient-ui —— 高效UI插件 bundle patch
 #
 # 这一行把插件插入 profile 的配置树。Host 半为空；Client 半实现
-# 会话左对齐、布局记忆、最近会话三个功能模块和设置页。
+# 各项界面增强模块和设置页。
 
 - insert:
     - id: dsh-efficient-ui

@@ -1,5 +1,5 @@
 /* dsh-session-recency client extracted into a toggleable module */
-function createSessionRecencyModule(require) {
+function createSessionRecencyModule(require, t) {
 
     const React = require('react');
     const h = React.createElement;
@@ -297,17 +297,17 @@ function createSessionRecencyModule(require) {
     function relative(ts, now) {
       if (!ts || !Number.isFinite(ts)) return '';
       const delta = Math.max(0, now - ts);
-      if (delta < 45000) return '刚刚';
-      if (delta < 3600000) return Math.floor(delta / 60000) + ' 分';
-      if (delta < 86400000) return Math.floor(delta / 3600000) + ' 时';
-      return Math.floor(delta / 86400000) + ' 天';
+      if (delta < 45000) return t('recency.justNow');
+      if (delta < 3600000) return t('recency.minutes', { n: Math.floor(delta / 60000) });
+      if (delta < 86400000) return t('recency.hours', { n: Math.floor(delta / 3600000) });
+      return t('recency.days', { n: Math.floor(delta / 86400000) });
     }
 
     function pendingLabel(kind) {
-      if (kind === 'approval') return '待确认';
-      if (kind === 'plan-review') return '待审计划';
-      if (kind === 'question') return '待回答';
-      return '等待';
+      if (kind === 'approval') return t('recency.pending.approval');
+      if (kind === 'plan-review') return t('recency.pending.planReview');
+      if (kind === 'question') return t('recency.pending.question');
+      return t('recency.pending.waiting');
     }
 
     /* ---- finished-but-unread bookkeeping ------------------------------- */
@@ -525,8 +525,8 @@ function createSessionRecencyModule(require) {
       // <header>, not <div>: neighbouring plugins scan `div,section` inside the
       // overlay layer for centred panels and would restyle a div here.
       const head = h('header', { key: 'head', className: 'dsr-head' },
-        half('active', 'dsr-pulse', '进行中', active.length, active.length === 0),
-        half('done', 'dsr-fixed', '已完成', done.length, false),
+        half('active', 'dsr-pulse', t('recency.active'), active.length, active.length === 0),
+        half('done', 'dsr-fixed', t('recency.done'), done.length, false),
       );
 
       const items = [];
@@ -558,7 +558,7 @@ function createSessionRecencyModule(require) {
           className: 'dsr-row',
           'data-kind': 'done',
           'data-session-id': row.id,
-          title: row.title + ' · 已结束，点击查看并清除',
+          title: t('recency.doneTitle', { title: row.title }),
           onClick: function () { open(row.id); dismiss(row.id); },
         },
           h('span', { key: 'dot', className: 'dsr-dot', 'aria-hidden': 'true' }),
@@ -673,6 +673,7 @@ function createSessionRecencyModule(require) {
             name: 'shell.overlay',
             id: 'dsh-session-recency.panel',
             order: 20,
+            locale: EFFICIENT_UI_NS,
           }, function (kit) {
             return h(ActiveSessionsDock, Object.assign({}, kit, { openSession: openSession }));
           });

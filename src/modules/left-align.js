@@ -1,5 +1,5 @@
 /* dsh-left-chat client extracted into a toggleable module */
-function createLeftAlignModule(require) {
+function createLeftAlignModule(require, t) {
 
     const React = require('react')
     const ACTIVE = ':is([data-phase="active"], [data-content-phase="active"])'
@@ -164,7 +164,8 @@ html[data-lc-rb] [data-lc-frame] [data-side="rightbar"] {
 }
 /* 屏蔽右侧的轮次快速跳转导轨（功能移到上方「记录」页签）。
    保留布局尺寸（只是不可见/不可点），这样宿主内部仍渲染轮次按钮，记录页可以借它做精确跳转。 */
-nav[aria-label="轮次导航"] {
+nav[aria-label="轮次导航"],
+nav[aria-label="Turn navigation"] {
   display: flex !important; /* 覆盖宿主容器查询的 display:none，保住内部按钮渲染 */
   visibility: hidden !important;
   opacity: 0 !important;
@@ -1127,7 +1128,13 @@ nav[aria-label="轮次导航"] {
       const col = findColumn()
       const contentW = readContentWidth(col || card, 640)
       const frameLeft = frame.getBoundingClientRect().left
-      const sideW = Math.max(0, paneLeft - frameLeft)
+      // 左侧轨道必须跟随宿主当前的侧栏宽度，不能拿 paneLeft 反推：
+      // 本模块覆盖了 grid-template-columns，paneLeft 量到的其实是上一次
+      // 写进 --lc-frame-cols 的旧值，拖动左侧栏时会把轨道锁死在原地。
+      // 宿主自己的内联样式始终是最新值（拖动时每帧更新）。
+      const hostCols = frame.style.getPropertyValue('grid-template-columns')
+      const hostFirst = /^\s*([0-9.]+)px\b/.exec(hostCols)
+      const sideW = hostFirst ? parseFloat(hostFirst[1]) : Math.max(0, paneLeft - frameLeft)
       const minRb = 300
       const minCol = 240
       let want
@@ -1245,7 +1252,10 @@ nav[aria-label="轮次导航"] {
     let dragActive = false
     function onPointerDown(e) {
       const t = e && e.target
-      dragActive = !!(t && t.closest && t.closest('[data-width-handle], [data-dcu-width-handle]'))
+      const widthHandle = !!(t && t.closest && t.closest('[data-width-handle], [data-dcu-width-handle]'))
+      const sidebarHandle = !!(t && t.closest && t.closest('[data-side="sidebar"]'))
+      // 右侧栏未打开时宿主自己控制轨道，不必在拖左侧栏时每帧同步。
+      dragActive = widthHandle || (sidebarHandle && rbOverride)
     }
     function onPointerUp() {
       dragActive = false
@@ -1341,7 +1351,22 @@ nav[aria-label="轮次导航"] {
       const ro = new ResizeObserver(schedule)
       const seen = new WeakSet()
 
+      // 左侧栏拖动时宿主只更新 frame 的内联 grid-template-columns（React 状态），
+      // 监听该属性变化，把新的侧栏宽度同步进 --lc-frame-cols，分割线才会跟着走。
+      let frameObserver = null
+      let observedFrame = null
+      const observeFrame = () => {
+        const frame = document.querySelector('[data-lc-frame]')
+        if (frame === observedFrame) return
+        if (frameObserver) frameObserver.disconnect()
+        observedFrame = frame || null
+        if (!frame) return
+        frameObserver = new MutationObserver(() => { if (rbOverride) schedule() })
+        frameObserver.observe(frame, { attributes: true, attributeFilter: ['style'] })
+      }
+
       function observeAll() {
+        observeFrame()
         const col = findColumn()
         const card = document.querySelector('[data-composer-card]')
         const root = card ? findRoot(card) : null
@@ -1373,6 +1398,7 @@ nav[aria-label="轮次导航"] {
       const widthSig = () => {
         const root = document.querySelector('[data-phase]') || document.querySelector('[data-content-phase]')
         const content = document.querySelector('[data-conversation-content]')
+        const frame = document.querySelector('[data-lc-frame]')
         return [
           root ? root.style.getPropertyValue('--dsh-chat-user-width') : '',
           root ? root.style.getPropertyValue('--dcu-hero-chat-width') : '',
@@ -1383,6 +1409,7 @@ nav[aria-label="轮次导航"] {
             const rb = document.querySelector('[data-sidebar-right-panel]')
             return rb ? (rb.getAttribute('data-sidebar-right-open') || '') + '|' + (rb.getAttribute('data-sidebar-right-panel') || '') : ''
           })(),
+          frame ? frame.style.getPropertyValue('grid-template-columns') : '',
         ].join('|')
       }
       let lastWidth = widthSig()
@@ -1401,6 +1428,7 @@ nav[aria-label="轮次导航"] {
         for (const t of bootTimers) clearTimeout(t)
         mo.disconnect()
         ro.disconnect()
+        if (frameObserver) frameObserver.disconnect()
         clearInterval(timer)
         window.removeEventListener('resize', schedule)
         document.removeEventListener('pointerdown', onRightbarDown, true)
@@ -1430,13 +1458,15 @@ nav[aria-label="轮次导航"] {
     /** 把「记录」页签插到宿主页签行「编队」后面并同步激活态（宿主只渲染前 4 个页签）。 */
     function syncRecordsTab() {
       if (disposed) return
+      const recordsLabel = t('records.tab')
+      const recordsLabels = [recordsLabel, '记录', 'Records']
       const tabsEl = document.querySelector('[data-conversation-tabs]')
       if (!tabsEl) return
       const hostTabs = [...tabsEl.querySelectorAll('button[role="tab"]')].filter(b => !b.hasAttribute('data-lc-records-tab'))
       if (hostTabs.length === 0) return
       // 宿主自己把「记录」视图渲染成真实页签时（会话区够宽、可见页签数 >= 5），
       // 不再注入额外按钮，避免出现两个「记录」页签。
-      const hostRecordsTab = hostTabs.find(b => (b.textContent || '').trim() === '记录')
+      const hostRecordsTab = hostTabs.find(b => recordsLabels.includes((b.textContent || '').trim()))
       if (hostRecordsTab) {
         const injected = tabsEl.querySelector('button[data-lc-records-tab]')
         if (injected) injected.remove()
@@ -1465,7 +1495,7 @@ nav[aria-label="轮次导航"] {
         btn.setAttribute('data-lc-records-tab', '1')
         const span = document.createElement('span')
         if (labelClass) span.className = labelClass
-        span.textContent = '记录'
+        span.textContent = recordsLabel
         btn.appendChild(span)
         btn.addEventListener('click', (e) => {
           e.preventDefault()
@@ -1476,6 +1506,9 @@ nav[aria-label="轮次导航"] {
       if (labelClass && btn.firstElementChild && btn.firstElementChild.className !== labelClass) {
         btn.firstElementChild.className = labelClass
       }
+      if (btn.firstElementChild && btn.firstElementChild.textContent !== recordsLabel) {
+        btn.firstElementChild.textContent = recordsLabel
+      }
       btn.className = isActive ? activeClass : baseClass
       btn.setAttribute('aria-selected', isActive ? 'true' : 'false')
       const last = hostTabs[hostTabs.length - 1]
@@ -1485,16 +1518,17 @@ nav[aria-label="轮次导航"] {
     /** 点击注入的「记录」页签：打开宿主「更多会话视图」菜单并点其中的「记录」项。 */
     function selectRecordsView() {
       if (disposed) return
-      const menuBtn = document.querySelector('button.wSkVaW_viewsMore, button[aria-label="更多会话视图"]')
+      const menuBtn = document.querySelector('button.wSkVaW_viewsMore, button[aria-label="更多会话视图"], button[aria-label="More conversation views"]')
       if (!menuBtn) return
       menuBtn.click()
       const start = performance.now()
+      const recordsLabels = [t('records.tab'), '记录', 'Records']
       const tick = () => {
         if (disposed) return
         const menus = [...document.querySelectorAll('[role="menu"]')]
         for (const menu of menus) {
           const item = [...menu.querySelectorAll('button, [role="menuitem"], [role="menuitemradio"]')]
-            .find(e => !e.hasAttribute('data-lc-records-tab') && (e.textContent || '').trim() === '记录')
+            .find(e => !e.hasAttribute('data-lc-records-tab') && recordsLabels.includes((e.textContent || '').trim()))
           if (item) { item.click(); setTimeout(syncRecordsTab, 30); return }
         }
         if (performance.now() - start < 1500) requestAnimationFrame(tick)
@@ -1535,7 +1569,7 @@ nav[aria-label="轮次导航"] {
         const oldestSeq = turns.length ? turns[0].seq : null
         const [loadingFull, setLoadingFull] = React.useState(false)
         const [busyTurn, setBusyTurn] = React.useState(null)
-        const [error, setError] = React.useState('')
+        const [error, setError] = React.useState(null)
         // 打开记录页时后台把历史加载完整，拿到每轮完整提示词（未加载完先显示 turnOutline 的预览）
         React.useEffect(() => {
           if (!session || oldestSeq == null) return
@@ -1574,18 +1608,22 @@ nav[aria-label="轮次导航"] {
         const jump = React.useCallback(async (entry) => {
           if (busyTurn !== null) return
           setBusyTurn(entry.turn)
-          setError('')
+          setError(null)
           try {
             // 切回「对话」页签
             const tabButtons = [...document.querySelectorAll('[data-conversation-tabs] button[role="tab"]')]
-            const chatTab = tabButtons.find(b => (b.textContent || '').trim() === '对话') || tabButtons[0]
+            const chatTab = tabButtons.find(b => {
+              if (b.hasAttribute('data-lc-records-tab')) return false
+              const label = (b.textContent || '').trim()
+              return label === '对话' || label === 'Chat'
+            }) || tabButtons.find(b => !b.hasAttribute('data-lc-records-tab')) || tabButtons[0]
             if (chatTab) chatTab.click()
             // 借宿主隐藏的轮次导轨按钮跳转：它自带未加载历史的分页加载 + 滚动落点校正。
             const idx = turns.findIndex(t => t.turn === entry.turn)
             const start = performance.now()
             let mark = null
             while (performance.now() - start < 4500) {
-              const nav = document.querySelector('nav[aria-label="轮次导航"]')
+              const nav = document.querySelector('nav[aria-label="轮次导航"], nav[aria-label="Turn navigation"]')
               if (nav && idx >= 0) {
                 mark = nav.querySelector('button[data-index="' + idx + '"]')
                 if (!mark) {
@@ -1612,32 +1650,32 @@ nav[aria-label="轮次导航"] {
               .find(el => el.getAttribute('data-chat-flow-kind') === 'user')
               || document.querySelector('[data-chat-turn="' + entry.turn + '"]')
             if (anchor) anchor.scrollIntoView({ behavior: 'auto', block: 'start' })
-            else setError('未定位到第 ' + entry.turn + ' 轮内容，请重试')
+            else setError({ key: 'records.errorNotLocated', params: { turn: entry.turn } })
           } catch (e) {
-            setError('跳转失败：' + (e && e.message ? e.message : String(e)))
+            setError({ key: 'records.errorJump', params: { detail: e && e.message ? e.message : String(e) } })
           } finally {
             setBusyTurn(null)
           }
         }, [busyTurn, session, sessionId, turns])
         return h('div', { className: 'lc-records', 'data-lc-records': '' },
           h('div', { className: 'lc-records-head' },
-            h('span', null, '共 ' + turns.length + ' 轮'),
-            loadingFull ? h('span', { className: 'lc-records-sub' }, '正在加载完整记录…') : null,
+            h('span', null, t('records.count', { count: turns.length })),
+            loadingFull ? h('span', { className: 'lc-records-sub' }, t('records.loading')) : null,
           ),
-          error ? h('div', { className: 'lc-records-err' }, error) : null,
+          error ? h('div', { className: 'lc-records-err' }, t(error.key, error.params)) : null,
           turns.length === 0
-            ? h('div', { className: 'lc-records-empty' }, '暂无记录')
-            : turns.map(t => {
-              const prompt = prompts.get(t.turn) || t.prompt || '（无提示词预览）'
+            ? h('div', { className: 'lc-records-empty' }, t('records.empty'))
+            : turns.map(turn => {
+              const prompt = prompts.get(turn.turn) || turn.prompt || t('records.noPrompt')
               return h('button', {
-                key: t.turn,
+                key: turn.turn,
                 type: 'button',
                 className: 'lc-records-item',
                 disabled: busyTurn !== null,
-                title: '跳转到第 ' + t.turn + ' 轮',
-                onClick: () => { void jump(t) },
+                title: t('records.jumpTo', { turn: turn.turn }),
+                onClick: () => { void jump(turn) },
               },
-                h('span', { className: 'lc-records-round' }, '第 ' + t.turn + ' 轮'),
+                h('span', { className: 'lc-records-round' }, t('records.turn', { turn: turn.turn })),
                 h('span', { className: 'lc-records-prompt' }, prompt),
               )
             }),
@@ -1646,9 +1684,13 @@ nav[aria-label="轮次导航"] {
     }
 
     return {
-      inject: ['slots', 'sessions', 'uiConversation'],
+      inject: ['slots', 'sessions', 'uiConversation', 'locale'],
       apply(ctx) {
         ctx.effect(mount)
+        ctx.effect(() => {
+          if (!ctx.locale || typeof ctx.locale.subscribe !== 'function') return
+          return ctx.locale.subscribe(() => { schedule() })
+        }, 'left-align: locale sync')
         try {
           if (ctx.slots && typeof ctx.slots.inject === 'function') {
             const RecordsView = createRecordsView(ctx)
@@ -1656,7 +1698,8 @@ nav[aria-label="轮次导航"] {
               name: 'conversation.view',
               id: 'lc-records',
               order: 40,
-              label: () => '记录',
+              label: () => t('records.tab'),
+              locale: EFFICIENT_UI_NS,
             }, RecordsView))
           }
         } catch (err) {
