@@ -17,6 +17,8 @@ function createEfficientUIStore() {
     { id: 'heroWorkspace' },
     { id: 'heroMode' },
     { id: 'heroModel' },
+    { id: 'title-expand' },
+    { id: 'workspace-badge' },
   ]
 
   function defaults() {

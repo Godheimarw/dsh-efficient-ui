@@ -21,8 +21,18 @@
 | 工作区胶囊行 | 单独开启或关闭新会话页的工作区选择行（关闭后「新建项目」入口也隐藏）。 |
 | 模式胶囊行 | 单独开启或关闭新会话页的模式选择行。 |
 | 模型胶囊行 | 单独开启或关闭新会话页的模型选择行。 |
+| 会话标题完整显示 | 解除固定截断宽度，空间足够时显示完整标题；确实放不下才省略。悬停或点击标题可查看完整名称。 |
+| 会话工作区标签 | 在会话头部页签行右侧靠右显示当前任务所属工作区。 |
 
 界面文案跟随宿主语言，支持简体中文与英文。
+
+## 更新日志
+
+### 1.2.0
+
+- 新增「会话标题完整显示」：标题不再固定 220px 截断，只有真实溢出时才出现省略号；截断时可悬停或点击查看完整标题。
+- 新增「会话工作区标签」：在头部页签行右侧显示当前会话所在工作区，支持窄屏自动隐藏。
+- 两项功能均可在「设置 → 高效UI」中独立开关。
 
 ---
 
@@ -49,5 +59,15 @@ Requires DSH `^0.3.0-rc.4`.
 | Workspace capsule row | Turn the workspace row on or off independently (this also hides the New project button). |
 | Mode capsule row | Turn the mode row on or off independently. |
 | Model capsule row | Turn the model row on or off independently. |
+| Full session title | Removes the fixed truncation width so the full title shows when space allows; an ellipsis appears only when it truly does not fit. Hover or click the title to read all of it. |
+| Session workspace label | Shows the workspace of the current session, right-aligned in the empty area of the header tab row. |
 
 The interface copy follows the host language and supports Simplified Chinese and English.
+
+## Changelog
+
+### 1.2.0
+
+- Added **Full session title**: the title no longer truncates at a fixed 220px; an ellipsis appears only on real overflow, with hover/click access to the complete name.
+- Added **Session workspace label**: the current session's workspace is shown right-aligned in the empty area of the header tab row and hides automatically in narrow layouts.
+- Both features have independent switches in **Settings → Efficient UI**.

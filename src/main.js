@@ -14,6 +14,8 @@ function applyEfficientUI(ctx, require) {
     { id: 'layout-memory', plugin: { ...createLayoutMemoryModule(require), name: 'dsh-efficient-ui/layout-memory' } },
     { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
     { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t, store), name: 'dsh-efficient-ui/hero-options' } },
+    { id: 'title-expand', plugin: { ...createTitleExpandModule(require, t), name: 'dsh-efficient-ui/title-expand' } },
+    { id: 'workspace-badge', plugin: { ...createWorkspaceBadgeModule(require, t), name: 'dsh-efficient-ui/workspace-badge' } },
   ]
 
   const fibers = new Map()

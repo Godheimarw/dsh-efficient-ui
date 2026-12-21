@@ -35,6 +35,12 @@ const EFFICIENT_UI_MESSAGES = {
     'feature.heroMode.description': '在新会话页显示模式选择行；关闭后隐藏该行，不影响其它选项。',
     'feature.heroModel.title': '模型胶囊行',
     'feature.heroModel.description': '在新会话页显示模型选择行；关闭后隐藏该行，不影响其它选项。',
+    'feature.title-expand.title': '会话标题完整显示',
+    'feature.title-expand.description': '标题栏不再固定截断宽度，空间够时显示完整名称；确实放不下才省略。悬停或点击标题可查看完整文本。',
+    'feature.workspace-badge.title': '会话工作区标签',
+    'feature.workspace-badge.description': '在会话头部页签行右侧靠右显示当前任务所属工作区。',
+    'header.workspace': '工作区',
+    'header.fullTitle': '完整标题',
     'heroOptions.workspaces': '工作区',
     'heroOptions.mode': '模式',
     'heroOptions.model': '模型',
@@ -93,6 +99,12 @@ const EFFICIENT_UI_MESSAGES = {
     'feature.heroMode.description': 'Show the mode row on the new-session page. Turning it off hides only this row.',
     'feature.heroModel.title': 'Model capsule row',
     'feature.heroModel.description': 'Show the model row on the new-session page. Turning it off hides only this row.',
+    'feature.title-expand.title': 'Full session title',
+    'feature.title-expand.description': 'Removes the fixed truncation width so the full title shows when space allows; an ellipsis appears only when it truly does not fit. Hover or click the title to read all of it.',
+    'feature.workspace-badge.title': 'Session workspace label',
+    'feature.workspace-badge.description': 'Shows the workspace of the current session, right-aligned in the empty area of the header tab row.',
+    'header.workspace': 'Workspace',
+    'header.fullTitle': 'Full title',
     'heroOptions.workspaces': 'Workspaces',
     'heroOptions.mode': 'Mode',
     'heroOptions.model': 'Model',
@@ -179,6 +191,8 @@ function createEfficientUIStore() {
     { id: 'heroWorkspace' },
     { id: 'heroMode' },
     { id: 'heroModel' },
+    { id: 'title-expand' },
+    { id: 'workspace-badge' },
   ]
 
   function defaults() {
@@ -4087,6 +4101,232 @@ function createHeroOptionsModule(require, t, heroStore) {
   }
 }
 
+/* dsh-efficient-ui —— 会话标题完整显示模块
+ *
+ * 宿主把当前会话标题的 .crumb 固定为 220px，远处就会提前出现省略号。
+ * 这里解除固定上限，让标题占满剩余宽度；只有真的放不下时才由宿主原有的
+ * text-overflow:ellipsis 收尾。同时给标题补原生 title 提示，并在点击时
+ * 弹出完整标题浮层（长标题可以逐字阅读，而不必拖动窗口）。
+ */
+function createTitleExpandModule(require, t) {
+  const CSS = `
+/* 宿主类名形如 hash_crumb：只认语义后缀，构建升级换哈希也不会失效。 */
+header [class*="_crumb"] { max-width: none !important; min-width: 0 !important; }
+header [class*="_crumbCurrent"].eu-title-truncated {
+  cursor: pointer !important;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.eu-title-popup{
+  position:fixed;z-index:2147483000;box-sizing:border-box;
+  max-width:min(560px,calc(100vw - 24px));
+  padding:8px 12px;border-radius:var(--dsw-radius-md,8px);
+  border:0.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.4));
+  background:var(--dsw-alias-bg-layer-3,#252525);
+  color:var(--dsw-alias-label-primary,#eee);
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+  font-size:14px;line-height:1.5;white-space:normal;word-break:break-word;
+}
+`
+
+  return {
+    inject: ['sessions'],
+    apply(ctx) {
+      let popup = null
+      let outsideHandler = null
+      let escapeHandler = null
+
+      function closePopup() {
+        if (outsideHandler) {
+          document.removeEventListener('pointerdown', outsideHandler)
+          outsideHandler = null
+        }
+        if (escapeHandler) {
+          document.removeEventListener('keydown', escapeHandler)
+          escapeHandler = null
+        }
+        if (popup) {
+          popup.remove()
+          popup = null
+        }
+      }
+
+      function openPopup(el) {
+        closePopup()
+        const text = (el.textContent || '').trim()
+        if (!text) return
+        popup = document.createElement('div')
+        popup.className = 'eu-title-popup'
+        popup.setAttribute('role', 'dialog')
+        popup.setAttribute('aria-label', t('header.fullTitle'))
+        popup.textContent = text
+        document.body.appendChild(popup)
+        const rect = el.getBoundingClientRect()
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - popup.offsetWidth - 8))
+        popup.style.left = left + 'px'
+        popup.style.top = (rect.bottom + 8) + 'px'
+        outsideHandler = (event) => {
+          if (popup && popup.contains(event.target)) return
+          if (event.target === el) return
+          closePopup()
+        }
+        escapeHandler = (event) => { if (event.key === 'Escape') closePopup() }
+        setTimeout(() => {
+          document.addEventListener('pointerdown', outsideHandler)
+          document.addEventListener('keydown', escapeHandler)
+        }, 0)
+      }
+
+      function enhance() {
+        const nodes = document.querySelectorAll('header [class*="_crumbCurrent"]')
+        for (const el of nodes) {
+          const text = (el.textContent || '').trim()
+          if (text) el.setAttribute('title', text)
+          // 只有真的被裁掉时才给出「可点开看全文」的视觉提示。
+          const truncated = el.scrollWidth > el.clientWidth + 1
+          el.classList.toggle('eu-title-truncated', truncated)
+          if (el.getAttribute('data-eu-title-enhanced') === '1') continue
+          el.setAttribute('data-eu-title-enhanced', '1')
+          el.addEventListener('click', (event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            openPopup(el)
+          })
+        }
+      }
+
+      ctx.effect(() => {
+        const style = document.createElement('style')
+        style.id = 'dsh-eu-title-expand'
+        style.textContent = CSS
+        document.head.appendChild(style)
+        const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(enhance)
+        if (observer) observer.observe(document.body, { childList: true, subtree: true })
+        enhance()
+        return () => {
+          if (observer) observer.disconnect()
+          closePopup()
+          style.remove()
+          for (const el of document.querySelectorAll('[data-eu-title-enhanced]')) {
+            el.removeAttribute('data-eu-title-enhanced')
+            el.classList.remove('eu-title-truncated')
+          }
+        }
+      }, 'dsh-efficient-ui: title expand styles')
+
+      ctx.effect(() => {
+        if (!ctx.sessions || !ctx.sessions.list || typeof ctx.sessions.list.subscribe !== 'function') return
+        return ctx.sessions.list.subscribe(enhance)
+      }, 'dsh-efficient-ui: title expand session sync')
+    },
+  }
+}
+
+/* dsh-efficient-ui —— 当前会话工作区标签模块
+ *
+ * 在会话头部页签行的右侧空白处靠右显示当前会话所属工作区。
+ * 工作区信息来自 Client 的 workspace / session 快照：先按 sessionIds 反查，
+ * 子会话沿 parentId 上溯，最后再用 cwd 与工作区路径前缀兜底。
+ */
+function createWorkspaceBadgeModule(require, t) {
+  const React = require('react')
+  const h = React.createElement
+
+  const CSS = `
+/* titleRow 带 inline-size containment，可作为本标签的绝对定位参照。 */
+header [class*="_titleRow"] { position: relative !important; }
+.eu-ws-badge{
+  position:absolute;right:0;top:100%;margin-top:10px;z-index:3;
+  box-sizing:border-box;max-width:min(360px,55vw);
+  padding:2px 8px;border-radius:var(--dsw-radius-sm,6px);
+  background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06));
+  color:var(--dsw-alias-label-secondary,#aaa);
+  font-size:12px;line-height:18px;font-weight:400;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  user-select:text;
+}
+@container (max-width: 420px){ .eu-ws-badge{ display:none; } }
+`
+
+  function resolveTitle(sessionId, wsState, sessionState) {
+    if (!sessionId) return ''
+    const items = (wsState && wsState.items) || []
+    const rows = (sessionState && sessionState.byId) || {}
+    const seen = new Set()
+    let cursor = sessionId
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor)
+      const byMembership = items.find((ws) => (ws.sessionIds || []).includes(cursor))
+      if (byMembership) return byMembership.title || byMembership.workspaceId || ''
+      const row = rows[cursor]
+      if (row && typeof row.cwd === 'string' && row.cwd) {
+        const byPath = items.find((ws) => typeof ws.path === 'string' && ws.path && row.cwd.indexOf(ws.path) === 0)
+        if (byPath) return byPath.title || byPath.workspaceId || ''
+      }
+      cursor = row && row.parentId ? row.parentId : undefined
+    }
+    return ''
+  }
+
+  function Badge(props) {
+    const services = props.services
+    if (!services) return null
+    const workspaces = React.useSyncExternalStore(services.workspaces.subscribe, services.workspaces.getSnapshot)
+    const sessions = React.useSyncExternalStore(services.sessions.subscribe, services.sessions.getSnapshot)
+    const sessionId = props.sessionId || findSessionIdInDom()
+    const title = resolveTitle(sessionId, workspaces, sessions)
+    if (!title) return null
+    const label = t('header.workspace')
+    return h('span', {
+      className: 'eu-ws-badge',
+      title: label + '：' + title,
+      'data-eu-workspace': title,
+    }, label + '：' + title)
+  }
+
+  /** 插槽不总会透传 sessionId，用头部现有按钮的 id 兜底取当前会话。 */
+  function findSessionIdInDom() {
+    const button = document.querySelector('[data-session-panel-toggle]')
+    if (!button) return ''
+    const id = button.id || ''
+    const prefix = 'dsh-session-panel-toggle-'
+    return id.startsWith(prefix) ? id.slice(prefix.length) : ''
+  }
+
+  return {
+    inject: ['slots', 'workspaces', 'sessions'],
+    apply(ctx) {
+      ctx.effect(() => {
+        const style = document.createElement('style')
+        style.id = 'dsh-eu-workspace-badge'
+        style.textContent = CSS
+        document.head.appendChild(style)
+        return () => { style.remove() }
+      }, 'dsh-efficient-ui: workspace badge styles')
+
+      const services = {
+        workspaces: {
+          subscribe: (listener) => ctx.workspaces.list.subscribe(listener),
+          getSnapshot: () => ctx.workspaces.list.getSnapshot(),
+        },
+        sessions: {
+          subscribe: (listener) => ctx.sessions.list.subscribe(listener),
+          getSnapshot: () => ctx.sessions.list.getSnapshot(),
+        },
+      }
+      const Component = (props) => {
+        return h(Badge, { ...props, services })
+      }
+      ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
+        name: 'conversation.session.header.utilities',
+        id: 'dsh-efficient-ui-workspace-badge',
+        order: 200,
+        locale: EFFICIENT_UI_NS,
+      }, Component))
+    },
+  }
+}
+
 /**
  * 高效UI插件 —— 设置页面与导航图标。
  * 使用宿主主题 token，不依赖任何 Harness Client 包；页面以卡片列表展示每个功能开关。
@@ -4203,6 +4443,8 @@ function applyEfficientUI(ctx, require) {
     { id: 'layout-memory', plugin: { ...createLayoutMemoryModule(require), name: 'dsh-efficient-ui/layout-memory' } },
     { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
     { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t, store), name: 'dsh-efficient-ui/hero-options' } },
+    { id: 'title-expand', plugin: { ...createTitleExpandModule(require, t), name: 'dsh-efficient-ui/title-expand' } },
+    { id: 'workspace-badge', plugin: { ...createWorkspaceBadgeModule(require, t), name: 'dsh-efficient-ui/workspace-badge' } },
   ]
 
   const fibers = new Map()

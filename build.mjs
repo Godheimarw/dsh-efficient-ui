@@ -16,6 +16,8 @@ const parts = [
   read('src/modules/layout-memory.js'),
   read('src/modules/session-recency.js'),
   read('src/modules/hero-options.js'),
+  read('src/modules/title-expand.js'),
+  read('src/modules/workspace-badge.js'),
   read('src/settings.js'),
   read('src/main.js'),
 ]

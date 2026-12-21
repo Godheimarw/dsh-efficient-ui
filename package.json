@@ -1,6 +1,6 @@
 {
   "name": "dsh-efficient-ui",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": false,
   "type": "module",
   "license": "MIT",
@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/Godheimarw/dsh-efficient-ui/issues"
   },
-  "description": "DSH 界面增强插件：会话左对齐、布局记忆、最近会话与新会话选项展开，可在设置中逐项开关。 · Optional UI enhancements for DSH with per-feature switches.",
+  "description": "DSH 界面增强插件：会话左对齐、布局记忆、最近会话、新会话选项展开、会话标题完整显示与当前工作区标签，可在设置中逐项开关。 · Optional UI enhancements for DSH with per-feature switches.",
   "keywords": [
     "deepseek",
     "deepseek-harness",
@@ -25,7 +25,9 @@
     "layout-memory",
     "session-recency",
     "new-session-options",
-    "workspace-picker"
+    "workspace-picker",
+    "session-title",
+    "workspace-label"
   ],
   "main": "index.js",
   "exports": {
