@@ -22,10 +22,10 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 
 |                 关闭「会话左对齐」                  |            开启「会话左对齐」（默认）             |
 | :----------------------------------------: | :----------------------------------: |
-| ![关闭会话左对齐](docs/images/left-align-off.png) | ![开启会话左对齐](docs/images/overview.png) |
-|             对话列较窄，表格中的长事项需要折行              |     对话列占满中间轨道，整个清单一行读完，并多出「记录」页签     |
+| ![关闭会话左对齐](docs/images/left-align-off.png) | ![开启会话左对齐](docs/images/left-align-on.png) |
+| 对话列居中，左右留白较大 | 对话列左对齐并占满中间轨道，并多出「记录」页签 |
 
-截图使用同一窗口、同一会话、同一份合成演示数据。左侧栏和右侧栏都没有被隐藏，只是把中间区域真正用起来了。
+对比时右侧栏已收起，只保留左侧会话列表，确保中间轨道宽度一致；两张截图使用同一窗口、同一会话、同一份合成演示数据。
 
 ## 功能一览
 
@@ -117,6 +117,10 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 
 ## 更新日志
 
+### 1.3.1
+
+- 改进「会话左对齐」对比截图：收起右侧栏后重新截取，左对齐前后的左右留白差异更清晰。
+
 ### 1.3.0
 
 - 新增「分割线悬停发光」开关：鼠标移到左右分割线时只让分割线本身亮起；关闭后不再发亮，仍可拖动。
@@ -174,6 +178,10 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 Tested with codex-ui tiled mode, codex-ui mica glass mode, and the native DSH interface without codex-ui. No codex-ui-specific attribute is required.
 
 ## Changelog
+
+### 1.3.1
+
+- Improved the left-align comparison screenshots: recaptured with the right sidebar collapsed so the margin difference is clearly visible.
 
 ### 1.3.0
 
