@@ -11,6 +11,7 @@ function createEfficientUIStore() {
 
   const FEATURES = [
     { id: 'left-align' },
+    { id: 'left-split-glow' },
     { id: 'layout-memory' },
     { id: 'session-recent' },
     { id: 'hero-options' },

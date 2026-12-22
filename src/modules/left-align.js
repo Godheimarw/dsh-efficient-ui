@@ -1,5 +1,5 @@
 /* dsh-left-chat client extracted into a toggleable module */
-function createLeftAlignModule(require, t) {
+function createLeftAlignModule(require, t, store) {
 
     const React = require('react')
     const ACTIVE = ':is([data-phase="active"], [data-content-phase="active"])'
@@ -84,17 +84,9 @@ function createLeftAlignModule(require, t) {
       const rightLimit = paneLeft + centerW
       const rightMargin = Math.max(gap, chrome)
       const maxW = Math.max(120, rightLimit - rightMargin - left)
-      // 右侧栏被用户主动拖窄后，中间空出来的空间让会话列一起变宽（左缘镜像间距不变、
-      // 右缘仍与右侧栏只隔窄间距），不再把空白留在对话栏和右侧栏之间。
-      // 仅在插件已接管右侧栏轨道且用户手工设过宽度时启用；默认自动贴列时列宽仍是
-      // 用户内容宽（640px）。右侧栏关闭时也同样保持内容宽上限、右侧留白为左对齐形态。
-      const panel = document.querySelector('[data-sidebar-right-panel]')
-      const rbOpen =
-        !!panel &&
-        panel.getAttribute('data-sidebar-right-panel') === 'push' &&
-        panel.hasAttribute('data-sidebar-right-open')
-      const growWithRightbar = rbOpen && rbOverride && rbUserWidth != null
-      const width = growWithRightbar ? maxW : Math.min(contentW, maxW)
+      // 三分状态：会话框占满中间轨道（左缘镜像侧栏间距，右缘只留窄间距），
+      // 左右两条分栏滑杆分别调整左/右侧栏宽度。
+      const width = maxW
       return { left, width, right: left + width, gap }
     }
 
@@ -103,37 +95,38 @@ ${ACTIVE} [class*="_column"] {
   margin-left: 0 !important;
   margin-right: auto !important;
 }
-/* 把手：宿主按「列居中」算 left/right，列靠左后它停在窗口正中。
-   水平位置改由插件写入的变量决定，跟列一起走。
-   ⚠ 宿主在 2026-10 的升级里把标记属性从 [data-width-handle] 换成了
-   button[data-dcu-width-handle]（连 class 都没了），两种都要兼容，
-   否则选择器空转、把手停在中间（用户报的「新增会话时把手在中间」）。
-   这两条不加 phase 前缀：hero 页根节点的 phase 属性跟 active 页不同。 */
+/* 原版列宽手柄全部屏蔽；左右侧栏仍用宿主原来的分割线拖动。 */
 [data-width-handle],
 [data-dcu-width-handle] {
-  z-index: 20 !important;
-  pointer-events: auto !important;
-  right: auto !important;
+  display: none !important;
 }
-[data-width-handle="left"],
-[data-dcu-width-handle="left"] {
-  left: var(--lc-handle-left-left, 0px) !important;
+/* 分割线仍用宿主原生把手；只加宽命中区（36px，覆盖视觉边框线），不做光标变化。
+   鼠标移到边界上时，只让相邻区域之间那条分割线本身发亮；不整框高亮、不新增自定义滑杆。 */
+[data-side="sidebar"],
+[data-side="rightbar"] {
+  width: 36px !important;
+  min-width: 36px !important;
+  margin-left: -18px !important;
+  cursor: default !important;
 }
-/* 宿主活动页按「居中列两侧等宽」算列宽把手宽度，列靠左后左侧余量只有 40px，
-   公式算成 0px，把手点不到。这里把宿主 10px 的 div 把手宽度钉死；hero 页
-   codex-ui 的 32px button 把手只匹配 data-dcu-width-handle，不受影响。 */
-[data-width-handle] {
-  width: 10px !important;
-  min-width: 10px !important;
+[data-side="sidebar"]::after,
+[data-side="rightbar"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  border-radius: 1px;
+  pointer-events: none;
+  transition: background-color .15s ease, box-shadow .15s ease;
 }
-[data-width-handle="right"],
-[data-dcu-width-handle="right"] {
-  left: var(--lc-handle-left-right, 0px) !important;
-}
-/* 镜像留白只有侧栏到分割线那条窄间距（约 12px）时，左把手会被挤窄，
-   把 hero 页 32px 按钮把手的竖条指示条重新居中到变窄后的把手里。 */
-[data-dcu-width-handle]::after {
-  left: var(--lc-handle-pill-left, 14px) !important;
+html:not([data-lc-split-glow="off"]) [data-side="sidebar"]:hover::after,
+html:not([data-lc-split-glow="off"]) [data-side="rightbar"]:hover::after {
+  background: rgba(115, 175, 255, .95);
+  box-shadow: 0 0 10px rgba(80, 145, 255, .8), 0 0 20px rgba(80, 145, 255, .35);
 }
 /* 会话滚动容器（scrollBody）宿主是 overflow:auto，垂直滚动条占掉 5px 后
    刚好把内容挤宽 5px，于是又冒出一条横向滚动条（底部那条细横条，还能左右拖）。
@@ -149,18 +142,6 @@ ${ACTIVE} [class*="_column"] {
 }
 [data-conversation-scroll]::-webkit-scrollbar-thumb {
   border-left: 3px solid transparent !important;
-}
-/* 右侧栏打开时由插件接管三列轨道：默认把右侧栏左缘贴到会话列右侧只留镜像窄间距；
-   用户拖右侧栏把手时由插件自己的拖拽逻辑改 --lc-rightbar-w（宿主把手会被捕获阻止，
-   避免宿主宽度偏好和插件覆盖互相打架）。 */
-html[data-lc-rb] [data-lc-frame] {
-  grid-template-columns: var(--lc-frame-cols) !important;
-}
-html[data-lc-rb] [data-sidebar-right-panel][data-sidebar-right-open] {
-  width: var(--lc-rightbar-w) !important;
-}
-html[data-lc-rb] [data-lc-frame] [data-side="rightbar"] {
-  left: var(--lc-rb-left) !important;
 }
 /* 屏蔽右侧的轮次快速跳转导轨（功能移到上方「记录」页签）。
    保留布局尺寸（只是不可见/不可点），这样宿主内部仍渲染轮次按钮，记录页可以借它做精确跳转。 */
@@ -322,79 +303,6 @@ nav[aria-label="Turn navigation"] {
     function panelBox(el) {
       const r = el.getBoundingClientRect()
       return { left: r.left, right: r.right, width: r.width }
-    }
-
-    /**
-     * 把手贴在列外侧，左右各留 24px 间隙。
-     *
-     * 两种标记属性都扫：宿主 2026-10 升级后改用 button[data-dcu-width-handle]，
-     * 旧版是 [data-width-handle]，只认一种就会空转（把手停在窗口正中）。
-     *
-     * 落点不按「容器左缘 + 期望偏移」硬算 —— 两个把手的包含块基准不一样
-     * （实测左把手按 CSS 变量移动时比右把手少走 16px，是内边距/边框差异），
-     * 硬算会得到 8px/24px 这种不对称的间隙。改成：先量当前实际位置，
-     * 再补「期望位置 - 当前位置」的差值到变量上。这样无论基准怎么变都一次收敛，
-     * 而且天然幂等（已经是正确位置时差值为 0，不写任何东西）。
-     */
-    function syncHandles(box) {
-      const nodes = document.querySelectorAll('[data-width-handle], [data-dcu-width-handle]')
-      // 列宽把手不能盖住左右侧栏的分割把手：左把手撞到左侧栏把手时向右让位，
-      // 保持在分割线右侧、列左缘左侧；右把手同理避开右侧栏把手。
-      // 侧边栏「拖不动」就是因为左列宽把手（hero 下 32px 宽）压在了分割线
-      // 右侧 12px 的区域上，用户拖到的是列宽把手而列宽已到下限，看起来没反应。
-      const sbHandle = document.querySelector('[data-side="sidebar"]')
-      const sbRect = sbHandle ? sbHandle.getBoundingClientRect() : null
-      const sbRight = sbRect && sbRect.width > 0 && sbRect.height > 0 ? sbRect.right : null
-      const rbHandle = document.querySelector('[data-side="rightbar"]')
-      const rbRect = rbHandle ? rbHandle.getBoundingClientRect() : null
-      const rbLeft = rbRect && rbRect.width > 0 && rbRect.height > 0 ? rbRect.left : null
-      for (const h of nodes) {
-        const ref = h.offsetParent || h.parentElement
-        if (!ref) continue
-        const rr = ref.getBoundingClientRect()
-        if (rr.width < 120) continue
-        const side = h.getAttribute('data-dcu-width-handle') || h.getAttribute('data-width-handle') || h.dataset.side
-        let hr = h.getBoundingClientRect()
-        if (hr.width <= 0) continue
-        const naturalW = h.hasAttribute('data-dcu-width-handle') ? 32 : 10
-        let width = naturalW
-        // 镜像窄间距（约 8px）下两侧都没有「列外侧 24px」的走廊：左把手压窄到侧栏把手
-        // 右侧，右把手压窄到右侧栏把手左侧，最宽 8px 且不互相覆盖。
-        if (side === 'left' && sbRight != null) {
-          const maxW = box.left - sbRight
-          if (maxW > 0 && maxW < width) width = Math.max(8, maxW)
-        } else if (side !== 'left' && rbLeft != null) {
-          const maxW = rbLeft - box.right
-          if (maxW > 0 && maxW < width) width = Math.max(8, maxW)
-        }
-        if (Math.abs(hr.width - width) > 0.5) {
-          lcSet(h, 'width', width.toFixed(2) + 'px', 'important')
-          lcSet(h, 'min-width', width.toFixed(2) + 'px', 'important')
-          if (h.hasAttribute('data-dcu-width-handle')) {
-            lcSet(h, '--lc-handle-pill-left', Math.max(0, (width - 3) / 2).toFixed(2) + 'px')
-          }
-          hr = h.getBoundingClientRect()
-        }
-        const prop = side === 'left' ? '--lc-handle-left-left' : '--lc-handle-left-right'
-        const cur = parseFloat(ref.style.getPropertyValue(prop)) || 0
-        let want = side === 'left' ? box.left - 24 - hr.width : box.right + 24
-        if (side === 'left') {
-          if (sbRight != null && want < sbRight) want = sbRight
-        } else {
-          if (rbLeft != null) {
-            // 右侧栏打开时放到列右缘内侧（右缘 = 列右缘），把列到右侧栏之间的滑块和空白让出来。
-            want = box.right - hr.width
-          } else {
-            const viewRight = document.documentElement.clientWidth || innerWidth
-            if (want + hr.width > viewRight - 4) {
-              want = Math.max(box.right + 4, viewRight - 4 - hr.width)
-            }
-          }
-        }
-        const delta = want - hr.left
-        if (Math.abs(delta) < 0.5) continue
-        lcSet(ref, prop, (cur + delta).toFixed(2) + 'px')
-      }
     }
 
     /**
@@ -1063,105 +971,6 @@ nav[aria-label="Turn navigation"] {
       }
     }
 
-    let rbOverride = false
-
-    function clearRightbar() {
-      if (!rbOverride) return
-      rbOverride = false
-      document.documentElement.removeAttribute('data-lc-rb')
-      lcRemove(document.documentElement, '--lc-frame-cols')
-      lcRemove(document.documentElement, '--lc-rightbar-w')
-      lcRemove(document.documentElement, '--lc-rb-left')
-    }
-
-    /** 读取布局记忆里保存的右侧栏宽度（用户拖出来的位置），下次打开时恢复。 */
-    function readRightbarWidthPreference() {
-      try {
-        if (typeof localStorage === 'undefined') return null
-        const raw = localStorage.getItem('dsh.layout-memory.v1')
-        if (raw === null || raw === '') return null
-        const data = JSON.parse(raw)
-        const w = data && data.rightbarWidth
-        return typeof w === 'number' && Number.isFinite(w) && w >= 300 ? w : null
-      } catch (error) {
-        return null
-      }
-    }
-
-    let rbUserWidth = readRightbarWidthPreference() // 用户拖动右侧栏把手后的宽度（null = 默认自动贴到会话列右侧）
-    let rbDrag = null
-
-    /**
-     * 右侧栏打开时接管三列轨道：
-     *   默认（rbUserWidth == null）：右侧栏左缘贴到会话列右缘 + 镜像窄间距，
-     *      center = gap + contentW + max(gap, chrome)，右侧栏 = 剩余宽度（至少 300px）。
-     *   用户拖动右侧栏把手后：用 rbUserWidth，列宽按剩余空间自适应（不会溢出窗格）。
-     * 拖拽由插件自己的 onRightbarDown/Move/Up 处理，所以 Resize 可缩可放。
-     */
-    function syncRightbar() {
-      const rbCol = document.querySelector('[data-rightbar-col]')
-      const panel = document.querySelector('[data-sidebar-right-panel]')
-      const scroll = document.querySelector('[data-conversation-scroll]')
-      if (!rbCol || !panel || !scroll || !rbCol.parentElement) {
-        clearRightbar()
-        return
-      }
-      const pushOpen =
-        panel.getAttribute('data-sidebar-right-panel') === 'push' &&
-        panel.hasAttribute('data-sidebar-right-open')
-      if (!pushOpen) {
-        clearRightbar()
-        return
-      }
-      if (panel.hasAttribute('data-sidebar-right-opening')) return
-      const frame = rbCol.parentElement
-      const vw = document.documentElement.clientWidth || innerWidth
-      const paneRect = scroll.getBoundingClientRect()
-      const paneLeft = paneRect.left
-      const center = paneRect && scroll.closest('[class*="_centerCol"]')
-      const centerW = center ? center.getBoundingClientRect().width : paneRect.width
-      const chrome = Math.max(0, centerW - (scroll.clientWidth || paneRect.width))
-      const hostPad = 40
-      const gap = measureSidebarGap(paneLeft, hostPad)
-      const rightMargin = Math.max(gap, chrome)
-      const card = document.querySelector('[data-composer-card]')
-      const col = findColumn()
-      const contentW = readContentWidth(col || card, 640)
-      const frameLeft = frame.getBoundingClientRect().left
-      // 左侧轨道必须跟随宿主当前的侧栏宽度，不能拿 paneLeft 反推：
-      // 本模块覆盖了 grid-template-columns，paneLeft 量到的其实是上一次
-      // 写进 --lc-frame-cols 的旧值，拖动左侧栏时会把轨道锁死在原地。
-      // 宿主自己的内联样式始终是最新值（拖动时每帧更新）。
-      const hostCols = frame.style.getPropertyValue('grid-template-columns')
-      const hostFirst = /^\s*([0-9.]+)px\b/.exec(hostCols)
-      const sideW = hostFirst ? parseFloat(hostFirst[1]) : Math.max(0, paneLeft - frameLeft)
-      const minRb = 300
-      const minCol = 240
-      let want
-      if (rbUserWidth == null) {
-        const avail = Math.max(0, vw - sideW)
-        const maxContent = Math.max(minCol, avail - minRb - gap - rightMargin)
-        const C = Math.min(contentW, maxContent)
-        const centerTarget = gap + C + rightMargin
-        want = Math.max(minRb, avail - centerTarget)
-      } else {
-        const maxWant = Math.max(minRb, vw - sideW - gap - minCol - rightMargin)
-        want = Math.min(Math.max(minRb, rbUserWidth), maxWant)
-      }
-      const firstTrack = sideW.toFixed(2) + 'px'
-      frame.dataset.lcFrame = '1'
-      rbOverride = true
-      const html = document.documentElement
-      lcSet(html, '--lc-frame-cols', firstTrack + ' minmax(0px, 1fr) ' + want.toFixed(2) + 'px')
-      lcSet(html, '--lc-rightbar-w', want.toFixed(2) + 'px')
-      // 右侧栏把手是 8px 宽、以分割线为中心（transform: translateX(-50%)）。
-      // 滚动条现在贴着分割线，若把手仍居中会盖住滑块；向右平移半个把手宽度，
-      // 让把手完全落在右侧栏一侧，滑块和把手互不重叠。
-      const handleShift = 4
-      lcSet(html, '--lc-rb-left', (vw - want + handleShift).toFixed(2) + 'px')
-      html.setAttribute('data-lc-rb', '1')
-    }
-
     /** 把输入框卡片、dock 行、提示条钉到列的矩形上 */
     function sync() {
       syncRecordsTab()
@@ -1173,7 +982,6 @@ nav[aria-label="Turn navigation"] {
         clearHeaders()
         clearToBottom()
         if (!isHero()) {
-          clearRightbar()
           return
         }
         const hb = heroBox()
@@ -1187,11 +995,9 @@ nav[aria-label="Turn navigation"] {
             else if (cls.includes('_dock')) fitCenter(child, hb)
           }
         }
-        syncRightbar(hb)
         syncStack(hb)
         syncPanels(hb)
         syncHeroBlock(hb)
-        syncHandles(hb)
         mark(card, hb)
         return
       }
@@ -1216,11 +1022,9 @@ nav[aria-label="Turn navigation"] {
 
       syncHeader(box)
       syncToBottom(box)
-      syncRightbar(box)
       syncStack(box)
       syncPanels(box)
       // 轮次导轨已屏蔽（功能迁入「记录」页签），不再同步它的位置。
-      syncHandles(box)
       mark(card, box)
     }
 
@@ -1242,64 +1046,6 @@ nav[aria-label="Turn navigation"] {
       queued = true
       requestAnimationFrame(run)
       setTimeout(run, 60)
-    }
-
-    /**
-     * 拖动把手时每帧改 --dsh-chat-user-width，这里同步跟一帧。
-     * 只在整个指针按下且命中宽度把手时才触发：无差别挂在 pointermove 上会让
-     * 每次普通鼠标移动都跑一遍整套强制布局（历史实测占主线程采样 38%）。
-     */
-    let dragActive = false
-    function onPointerDown(e) {
-      const t = e && e.target
-      const widthHandle = !!(t && t.closest && t.closest('[data-width-handle], [data-dcu-width-handle]'))
-      const sidebarHandle = !!(t && t.closest && t.closest('[data-side="sidebar"]'))
-      // 右侧栏未打开时宿主自己控制轨道，不必在拖左侧栏时每帧同步。
-      dragActive = widthHandle || (sidebarHandle && rbOverride)
-    }
-    function onPointerUp() {
-      dragActive = false
-    }
-    function onPointerMove(e) {
-      if (e && !e.buttons) {
-        dragActive = false
-        return
-      }
-      if (dragActive) schedule()
-    }
-
-    /** 右侧栏把手：插件接管拖拽，避免宿主 setRightbar 偏好与插件的宽度覆盖互相打架。 */
-    function onRightbarDown(e) {
-      if (!rbOverride || !e || e.button !== 0) return
-      const t = e.target
-      if (!t || !t.closest || !t.closest('[data-side="rightbar"]')) return
-      const rbCol = document.querySelector('[data-rightbar-col]')
-      if (!rbCol) return
-      e.preventDefault()
-      e.stopPropagation()
-      rbDrag = { origin: e.clientX, base: rbCol.getBoundingClientRect().width }
-      window.addEventListener('pointermove', onRightbarMove, { passive: false })
-      window.addEventListener('pointerup', onRightbarUp, true)
-      window.addEventListener('pointercancel', onRightbarUp, true)
-    }
-    function onRightbarMove(e) {
-      if (!rbDrag) return
-      if (e.buttons === 0) {
-        onRightbarUp(e)
-        return
-      }
-      e.preventDefault()
-      const dx = e.clientX - rbDrag.origin
-      rbUserWidth = rbDrag.base - dx
-      schedule()
-    }
-    function onRightbarUp() {
-      if (!rbDrag) return
-      rbDrag = null
-      window.removeEventListener('pointermove', onRightbarMove)
-      window.removeEventListener('pointerup', onRightbarUp, true)
-      window.removeEventListener('pointercancel', onRightbarUp, true)
-      schedule()
     }
 
     // 只记录本模块自己改过的行内样式属性；不再全局改写 CSSStyleDeclaration，
@@ -1341,7 +1087,7 @@ nav[aria-label="Turn navigation"] {
       tracked.clear()
     }
 
-    function mount() {
+    function mount(ctx) {
       disposed = false
       const style = document.createElement('style')
       style.dataset.plugin = 'dsh-left-chat'
@@ -1351,22 +1097,7 @@ nav[aria-label="Turn navigation"] {
       const ro = new ResizeObserver(schedule)
       const seen = new WeakSet()
 
-      // 左侧栏拖动时宿主只更新 frame 的内联 grid-template-columns（React 状态），
-      // 监听该属性变化，把新的侧栏宽度同步进 --lc-frame-cols，分割线才会跟着走。
-      let frameObserver = null
-      let observedFrame = null
-      const observeFrame = () => {
-        const frame = document.querySelector('[data-lc-frame]')
-        if (frame === observedFrame) return
-        if (frameObserver) frameObserver.disconnect()
-        observedFrame = frame || null
-        if (!frame) return
-        frameObserver = new MutationObserver(() => { if (rbOverride) schedule() })
-        frameObserver.observe(frame, { attributes: true, attributeFilter: ['style'] })
-      }
-
       function observeAll() {
-        observeFrame()
         const col = findColumn()
         const card = document.querySelector('[data-composer-card]')
         const root = card ? findRoot(card) : null
@@ -1383,14 +1114,8 @@ nav[aria-label="Turn navigation"] {
       const mo = new MutationObserver(observeAll)
       mo.observe(document.body, { childList: true, subtree: true })
 
-      // 拖把手时宿主只改 CSS 变量，列的 ResizeObserver 会触发，但首帧仍有延迟，
-      // 这里再补一个 pointermove 兜底，让把手一帧不落地跟着走。
       window.addEventListener('resize', schedule, { passive: true })
-      document.addEventListener('pointerdown', onRightbarDown, { capture: true, passive: false })
-      document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true })
-      document.addEventListener('pointerup', onPointerUp, { capture: true, passive: true })
-      document.addEventListener('pointercancel', onPointerUp, { capture: true, passive: true })
-      document.addEventListener('pointermove', onPointerMove, { passive: true })
+
       const onDocClick = () => { setTimeout(syncRecordsTab, 0) }
       document.addEventListener('click', onDocClick, true)
       // 兜底轮询：宿主改宽度变量时不一定有事件可捕捉；只在宽度变量真的变了才同步，
@@ -1398,7 +1123,6 @@ nav[aria-label="Turn navigation"] {
       const widthSig = () => {
         const root = document.querySelector('[data-phase]') || document.querySelector('[data-content-phase]')
         const content = document.querySelector('[data-conversation-content]')
-        const frame = document.querySelector('[data-lc-frame]')
         return [
           root ? root.style.getPropertyValue('--dsh-chat-user-width') : '',
           root ? root.style.getPropertyValue('--dcu-hero-chat-width') : '',
@@ -1409,7 +1133,6 @@ nav[aria-label="Turn navigation"] {
             const rb = document.querySelector('[data-sidebar-right-panel]')
             return rb ? (rb.getAttribute('data-sidebar-right-open') || '') + '|' + (rb.getAttribute('data-sidebar-right-panel') || '') : ''
           })(),
-          frame ? frame.style.getPropertyValue('grid-template-columns') : '',
         ].join('|')
       }
       let lastWidth = widthSig()
@@ -1428,18 +1151,11 @@ nav[aria-label="Turn navigation"] {
         for (const t of bootTimers) clearTimeout(t)
         mo.disconnect()
         ro.disconnect()
-        if (frameObserver) frameObserver.disconnect()
         clearInterval(timer)
         window.removeEventListener('resize', schedule)
-        document.removeEventListener('pointerdown', onRightbarDown, true)
-        document.removeEventListener('pointerdown', onPointerDown, true)
-        document.removeEventListener('pointerup', onPointerUp, true)
-        document.removeEventListener('pointercancel', onPointerUp, true)
-        document.removeEventListener('pointermove', onPointerMove)
         document.removeEventListener('click', onDocClick, true)
         // 先恢复被本模块改过的行内样式，再撤掉其它 DOM 标记。
         restoreTracked()
-        clearRightbar()
         for (const el of document.querySelectorAll('[data-lc-header], [data-lc-to-bottom], [data-lc-frame]')) {
           delete el.dataset.lcHeader
           delete el.dataset.lcToBottom
@@ -1686,7 +1402,21 @@ nav[aria-label="Turn navigation"] {
     return {
       inject: ['slots', 'sessions', 'uiConversation', 'locale'],
       apply(ctx) {
-        ctx.effect(mount)
+        ctx.effect(() => {
+          const root = document.documentElement
+          const syncGlow = () => {
+            const enabled = !store || typeof store.isEnabled !== 'function' || store.isEnabled('left-split-glow')
+            if (enabled) root.removeAttribute('data-lc-split-glow')
+            else root.setAttribute('data-lc-split-glow', 'off')
+          }
+          syncGlow()
+          const unsub = store && typeof store.subscribe === 'function' ? store.subscribe(syncGlow) : null
+          return () => {
+            if (unsub) unsub()
+            root.removeAttribute('data-lc-split-glow')
+          }
+        }, 'left-align: split glow option')
+        ctx.effect(() => mount(ctx))
         ctx.effect(() => {
           if (!ctx.locale || typeof ctx.locale.subscribe !== 'function') return
           return ctx.locale.subscribe(() => { schedule() })

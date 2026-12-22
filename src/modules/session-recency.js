@@ -172,12 +172,52 @@ function createSessionRecencyModule(require, t) {
     }
 
     /**
+     * Right edge of the visible text inside el, or null when el has no text.
+     * Walking text nodes (rather than the element box) keeps SVG icons and
+     * other non-label controls from inflating the measured label edge.
+     */
+    function textRight(el) {
+      let edge = null;
+      if (!el) return edge;
+      try {
+        if (typeof document.createTreeWalker === 'function') {
+          const walker = document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */);
+          let node = walker.nextNode();
+          while (node) {
+            if (node.nodeValue && node.nodeValue.trim() !== '') {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const rects = range.getClientRects();
+              for (let j = 0; j < rects.length; j += 1) {
+                if (rects[j].width <= 0) continue;
+                if (edge === null || rects[j].right > edge) edge = rects[j].right;
+              }
+            }
+            node = walker.nextNode();
+          }
+        } else {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rects = range.getClientRects();
+          for (let j = 0; j < rects.length; j += 1) {
+            if (rects[j].width <= 0) continue;
+            if (edge === null || rects[j].right > edge) edge = rects[j].right;
+          }
+        }
+      } catch (error) {
+        edge = null;
+      }
+      return edge;
+    }
+
+    /**
      * Right edge of the widest row label in the block, in viewport pixels.
      * The rows themselves must never move, so the strip starts past whatever
      * text they already occupy instead of shortening them to make room.
      */
-    function labelRight(block) {
+    function labelRight(block, extra) {
       let best = null;
+      if (extra) best = textRight(extra);
       let rows = [];
       try {
         rows = block.el.querySelectorAll('.dcu-sb-row, button');
@@ -190,22 +230,39 @@ function createSessionRecencyModule(require, t) {
         if (row.getClientRects().length === 0) continue;
         const rowRect = row.getBoundingClientRect();
         if (rowRect.height <= 0) continue;
+        // Icon-only controls (e.g. the native sidebar's pin/unpin button) are
+        // not labels; skip them here and keep them clear via controlLeft().
+        if ((row.textContent || '').trim() === '') continue;
         const label = row.querySelector('.dcu-sb-title') || row;
-        let edge = null;
-        try {
-          const range = document.createRange();
-          range.selectNodeContents(label);
-          const rects = range.getClientRects();
-          for (let j = 0; j < rects.length; j += 1) {
-            if (rects[j].width <= 0) continue;
-            if (edge === null || rects[j].right > edge) edge = rects[j].right;
-          }
-        } catch (error) {
-          edge = null;
-        }
-        // A row without a text label (icon-only) still owns its full width.
-        if (edge === null) edge = rowRect.right;
+        const edge = textRight(label);
+        if (edge === null) continue;
         if (best === null || edge > best) best = edge;
+      }
+      return best;
+    }
+
+    /**
+     * Left edge of standalone icon-only controls inside the block (the native
+     * sidebar's pin/unpin button). They must stay clickable beside the strip;
+     * codex-ui's row decorations (inside .dcu-sb-row) are hidden by scoped CSS.
+     */
+    function controlLeft(block) {
+      let best = null;
+      let buttons = [];
+      try {
+        buttons = block.el.querySelectorAll('button');
+      } catch (error) {
+        buttons = [];
+      }
+      for (let i = 0; i < buttons.length; i += 1) {
+        const el = buttons[i];
+        if (el.closest(ACCORDION_SELECTOR)) continue;
+        if (el.closest('.dcu-sb-row')) continue;
+        if ((el.textContent || '').trim() !== '') continue;
+        if (el.getClientRects().length === 0) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.height <= 0 || rect.width <= 0) continue;
+        if (best === null || rect.left < best) best = rect.left;
       }
       return best;
     }
@@ -249,13 +306,18 @@ function createSessionRecencyModule(require, t) {
 
       // The strip starts past the text the rows already show. The rows keep their
       // own width, so a narrow column yields a narrow strip, not narrower buttons.
-      const measured = labelRight(block);
+      // The native sidebar centers the New Session label, so it can reach
+      // farther right than every left-aligned panel label; measure it too.
+      const newLabel = newRow ? (newRow.el.querySelector('.dcu-sb-title') || newRow.el) : null;
+      const measured = labelRight(block, newLabel);
       const fallback = colRect.left + colRect.width * FALLBACK_LABEL_SHARE;
       const startLeft = Math.round((measured === null ? fallback : measured) + LABEL_GAP);
       // Line the strip's right edge up with the rows and the Tasks/Channels tabs
       // instead of the column's painted edge; GUTTER only clamps a runaway rect.
       const aligned = Math.round(block.rect.right);
-      const right = Math.min(aligned, Math.round(colRect.right - GUTTER));
+      let right = Math.min(aligned, Math.round(colRect.right - GUTTER));
+      const controls = controlLeft(block);
+      if (controls !== null) right = Math.min(right, Math.round(controls - LABEL_GAP));
       const width = right - startLeft;
       if (width < MIN_WIDTH) return null;
 

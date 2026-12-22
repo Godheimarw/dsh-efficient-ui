@@ -1,73 +1,189 @@
 # 高效UI插件（dsh-efficient-ui）
 
-为 DeepSeek Harness 网页界面提供一组可选的界面增强功能。所有功能可在设置中单独开关，修改后立即生效。
+> **让 DSH 在有限的屏幕里，装下更多有用信息。**
 
-## 使用方式
+![高效UI插件：三分栏紧凑布局示例](docs/images/overview.png)
 
-- 在 DSH 的插件页面或插件市场中安装 `dsh-efficient-ui`。
-- 安装后打开 **设置 → 高效UI**，按需开启或关闭各项功能。
-- 在新会话页面，工作区、模式和模型会直接展示在输入框上方，点击胶囊即可选择；在「设置 → 高效UI」中可分别开关这三行。
+<p align="center"><sub>左侧会话列表、中间完整对话列、右侧工作区面板——同一屏里同时保留上下文、任务内容和工具入口。</sub></p>
 
-要求 DSH `^0.3.0-rc.4`。
+## 为什么是“紧凑”
 
-## 设置开关
+DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白。当窗口被侧栏、右侧面板或工作区分割后，真正用于阅读消息的宽度就更少了。
+
+高效UI插件不更换主题，也不增加额外界面，而是把被留白浪费的空间还给内容：
+
+- 会话列与输入框左对齐，共享同一内容矩形；
+- 对话列占满左右侧栏之间的中间轨道；
+- 右侧栏、左侧栏、底部面板都保留原生拖动与折叠；
+- 在同样的窗口里，可以一屏看完原本需要折行或滚动的表格、清单和说明；
+- 所有增强都可以在设置里逐项关闭，不喜欢的功能不会打扰你。
+
+## 同一屏，开启前后
+
+|                 关闭「会话左对齐」                  |            开启「会话左对齐」（默认）             |
+| :----------------------------------------: | :----------------------------------: |
+| ![关闭会话左对齐](docs/images/left-align-off.png) | ![开启会话左对齐](docs/images/overview.png) |
+|             对话列较窄，表格中的长事项需要折行              |     对话列占满中间轨道，整个清单一行读完，并多出「记录」页签     |
+
+截图使用同一窗口、同一会话、同一份合成演示数据。左侧栏和右侧栏都没有被隐藏，只是把中间区域真正用起来了。
+
+## 功能一览
+
+### 1. 会话左对齐与「记录」页签
+
+- 会话列与输入框左对齐并共享同一内容矩形；
+- 对话列占满中间轨道，右侧栏变宽时自动让出空间；
+- 会话头部增加「记录」页签，可按轮次查看并跳转到历史消息；
+- 左侧分割线、右侧分割线仍使用宿主原生把手拖动，不添加自定义滑杆。
+
+### 2. 新会话选项展开
+
+![新会话选项展开](docs/images/hero-options.png)
+
+在新会话页面，把**工作区、模式、模型**直接展开在输入框上方：
+
+- 工作区以胶囊形式直接点选，不需要先打开下拉菜单；
+- 模式（标准 / 聊天 / PTC / 极简 / 创造）同样一眼可选；
+- 三行可以分别开关，也可以整体关闭「新会话选项展开」。
+
+> 演示实例没有配置模型，所以截图中模型行显示「暂无可用模型」；配置模型后这里会直接显示可选模型胶囊。
+
+### 3. 布局记忆
+
+记住左侧栏宽度与折叠状态、右侧面板宽度、底部面板高度；重新打开 DSH 后自动恢复。  
+关掉这个开关后，布局回到宿主默认行为。
+
+### 4. 最近会话
+
+![最近会话悬浮条](docs/images/recent-sessions.png)
+
+会话列表按最后活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。  
+截图中「已完成 3」列出了最近结束的三个会话，点击任意一条即可直接打开；点击已结束的条目后，它会从提醒中移除。  
+原生侧栏空间不足时，这条悬浮信息会自动隐藏，不会遮挡原本的界面。
+
+### 5. 标题与工作区信息
+
+- **会话标题完整显示**：标题不再固定截断；只有确实放不下时才出现省略号，悬停或点击可查看完整标题；
+- **会话工作区标签**：在会话头部页签行右侧显示当前会话所属工作区，窄屏时自动隐藏。
+
+### 6. 分割线悬停发光
+
+鼠标移到左右分割线附近时，**分割线本身**会亮起（蓝色细线 + 光晕），方便确认可以拖动的位置。
+
+- 不改变鼠标光标；
+- 不整框高亮，只亮分割线；
+- 可在 **设置 → 高效UI → 分割线悬停发光** 中关闭；
+- 关闭后分割线仍然可以正常拖动。
+
+### 7. 设置页逐项开关
+
+![高效UI设置页](docs/images/settings.png)
+
+所有功能都注册在 **设置 → 高效UI** 下，修改后立即生效，并保存在本机浏览器中。截图展示的是主要开关（其余开关在页面下方，可继续滚动查看）。
+
+## 功能开关
 
 | 开关 | 说明 |
 |---|---|
-| 会话左对齐 | 将会话列与输入框左对齐并共享同一内容区域，同时提供「记录」页签。 |
-| 布局记忆 | 记住左侧栏宽度与折叠状态、右侧面板宽度和底部面板高度，重新打开后自动恢复。 |
-| 最近会话 | 会话列表按最近活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。 |
-| 新会话选项展开 | 新会话页把全部工作区、模式和模型直接展开在输入框上方，点击胶囊即可切换，无需打开下拉菜单。 |
-| 工作区胶囊行 | 单独开启或关闭新会话页的工作区选择行（关闭后「新建项目」入口也隐藏）。 |
-| 模式胶囊行 | 单独开启或关闭新会话页的模式选择行。 |
-| 模型胶囊行 | 单独开启或关闭新会话页的模型选择行。 |
-| 会话标题完整显示 | 解除固定截断宽度，空间足够时显示完整标题；确实放不下才省略。悬停或点击标题可查看完整名称。 |
-| 会话工作区标签 | 在会话头部页签行右侧靠右显示当前任务所属工作区。 |
+| 会话左对齐 | 对话列与输入框左对齐、共享内容区域，并提供「记录」页签。 |
+| 分割线悬停发光 | 鼠标移到左右分割线时让分割线发亮；关闭后不再发亮，仍可拖动。 |
+| 布局记忆 | 记住左/右侧栏、底部面板尺寸与折叠状态，重新打开后恢复。 |
+| 最近会话 | 会话按最近活动排序，并在侧栏顶部显示正在进行和刚结束的会话。 |
+| 新会话选项展开 | 新会话页把工作区、模式、模型直接展开在输入框上方。 |
+| 工作区胶囊行 | 单独开关新会话页的工作区选择行（关闭后「新建项目」入口也隐藏）。 |
+| 模式胶囊行 | 单独开关新会话页的模式选择行。 |
+| 模型胶囊行 | 单独开关新会话页的模型选择行。 |
+| 会话标题完整显示 | 取消固定截断宽度；只有真实溢出时才省略，可悬停或点击查看完整标题。 |
+| 会话工作区标签 | 在会话头部页签行右侧显示当前工作区，窄屏自动隐藏。 |
 
-界面文案跟随宿主语言，支持简体中文与英文。
+## 安装与使用
+
+1. 在 DSH 的 **插件** 页面或插件市场中安装 `dsh-efficient-ui`；
+2. 打开 **设置 → 高效UI**，按需开启或关闭各项功能；
+3. 新会话页可直接点击输入框上方的工作区、模式、模型胶囊；
+4. 拖动左右分割线调整侧栏宽度，原生把手仍然有效。
+
+要求 DSH `^0.3.0-rc.4`。界面文案跟随宿主语言，支持简体中文与英文。
+
+## 兼容性
+
+已在以下环境验证：
+
+- codex-ui **平铺模式**（`data-dsh-glass-compat`）
+- codex-ui **云母玻璃模式**（`data-dsh-glass-float`）
+- **无 codex-ui** 的原生界面
+
+插件不依赖 codex-ui 专属属性；没有 codex-ui 时，最近会话悬浮条会在原生侧栏宽度不足时自动隐藏，其余功能正常。
 
 ## 更新日志
 
+### 1.3.0
+
+- 新增「分割线悬停发光」开关：鼠标移到左右分割线时只让分割线本身亮起；关闭后不再发亮，仍可拖动。
+- 修复左右侧栏分割线拖动与三分栏布局；原版列宽手柄保持隐藏，不添加自定义滑杆。
+- 改进 codex-ui 平铺 / 云母玻璃 / 无 codex-ui 环境下的布局兼容性。
+- README 改为图文介绍，补充总览、左对齐前后对比、新会话选项、最近会话与设置页截图。
+
 ### 1.2.0
 
-- 新增「会话标题完整显示」：标题不再固定 220px 截断，只有真实溢出时才出现省略号；截断时可悬停或点击查看完整标题。
+- 新增「会话标题完整显示」：不再固定 220px 截断，只有真实溢出时才出现省略号；截断时可悬停或点击查看完整标题。
 - 新增「会话工作区标签」：在头部页签行右侧显示当前会话所在工作区，支持窄屏自动隐藏。
-- 两项功能均可在「设置 → 高效UI」中独立开关。
+- 新增「分割线悬停发光」开关：分割线悬停提示可独立关闭，不影响拖动。
+- 改进 codex-ui 平铺 / 云母玻璃 / 无 codex-ui 环境下的布局兼容性。
 
 ---
 
 # Efficient UI (dsh-efficient-ui)
 
-A set of optional interface enhancements for the DeepSeek Harness web UI. Every feature has its own switch and takes effect immediately.
+> **More useful information in the same amount of screen.**
 
-## Usage
+A set of optional interface enhancements for the DeepSeek Harness web UI. The goal is simple: make DSH compact without making it crowded. Every feature has its own switch and takes effect immediately.
 
-- Install `dsh-efficient-ui` from the DSH Plugins page or plugin marketplace.
-- Open **Settings → Efficient UI** and enable or disable the features you want.
-- On the new-session page, workspaces, modes and models are shown directly above the composer; click a capsule to choose. Settings → Efficient UI has a separate switch for each row.
+## Highlights
 
-Requires DSH `^0.3.0-rc.4`.
+- **Left-aligned chat**: the conversation column and composer share one left-aligned content area; the column fills the middle track between the sidebars, so tables and checklists fit on one screen.
+- **Expand new-session options**: workspaces, modes and models are shown as inline capsules directly above the composer.
+- **Layout memory**: remembers sidebar widths, collapsed state, right panel width and bottom panel height.
+- **Recent sessions**: sorts sessions by last activity and shows running/recently finished sessions at the top of the sidebar (hidden gracefully when the native sidebar is too narrow).
+- **Full session title & workspace label**: removes fixed truncation and shows the current workspace in the header tab row.
+- **Divider hover glow**: hovering a splitter glows only the divider line; can be disabled in settings while dragging keeps working.
 
 ## Settings switches
 
 | Switch | Description |
 |---|---|
-| Left-aligned chat | Left-aligns the conversation column and composer within one shared content area, and adds a Records tab. |
-| Layout memory | Remembers the left sidebar width and collapsed state, the right panel width, and the bottom panel height, and restores them after reopening. |
-| Recent sessions | Sorts the session list by last activity and shows running and recently finished sessions at the top of the sidebar. |
-| Expand new-session options | Shows every workspace, mode and model inline above the composer on the new-session page, so one click selects them without opening dropdowns. |
-| Workspace capsule row | Turn the workspace row on or off independently (this also hides the New project button). |
-| Mode capsule row | Turn the mode row on or off independently. |
-| Model capsule row | Turn the model row on or off independently. |
-| Full session title | Removes the fixed truncation width so the full title shows when space allows; an ellipsis appears only when it truly does not fit. Hover or click the title to read all of it. |
-| Session workspace label | Shows the workspace of the current session, right-aligned in the empty area of the header tab row. |
+| Left-aligned chat | Left-aligns the conversation column and composer within one shared content area and adds a Records tab. |
+| Divider hover glow | Glows the divider line when hovering a splitter; turning it off hides the glow while dragging still works. |
+| Layout memory | Remembers the left sidebar width/collapsed state, right panel width and bottom panel height. |
+| Recent sessions | Sorts the session list by last activity and shows running/recently finished sessions at the top of the sidebar. |
+| Expand new-session options | Shows workspaces, modes and models inline above the composer on the new-session page. |
+| Workspace capsule row | Toggle the workspace row independently (this also hides the New project entry). |
+| Mode capsule row | Toggle the mode row independently. |
+| Model capsule row | Toggle the model row independently. |
+| Full session title | Removes fixed truncation; an ellipsis appears only on real overflow, with hover/click access to the full title. |
+| Session workspace label | Shows the current workspace right-aligned in the header tab row and hides it automatically in narrow layouts. |
 
-The interface copy follows the host language and supports Simplified Chinese and English.
+## Install
+
+1. Install `dsh-efficient-ui` from the DSH Plugins page or plugin marketplace.
+2. Open **Settings → Efficient UI** and enable or disable features as needed.
+3. Requires DSH `^0.3.0-rc.4`. The interface copy follows the host language (Simplified Chinese and English).
+
+## Compatibility
+
+Tested with codex-ui tiled mode, codex-ui mica glass mode, and the native DSH interface without codex-ui. No codex-ui-specific attribute is required.
 
 ## Changelog
 
+### 1.3.0
+
+- Added the **Divider hover glow** switch: hovering a splitter glows only the divider line; turning it off hides the glow while dragging still works.
+- Fixed left/right sidebar divider dragging and the three-pane layout; native column-width handles stay hidden and no custom sliders are added.
+- Improved layout compatibility across codex-ui tiled, mica glass and native DSH.
+- Rewrote the README with screenshots for the overview, left-align comparison, new-session options, recent sessions and settings.
+
 ### 1.2.0
 
-- Added **Full session title**: the title no longer truncates at a fixed 220px; an ellipsis appears only on real overflow, with hover/click access to the complete name.
-- Added **Session workspace label**: the current session's workspace is shown right-aligned in the empty area of the header tab row and hides automatically in narrow layouts.
-- Both features have independent switches in **Settings → Efficient UI**.
+- Added **Full session title** and **Session workspace label**, each with its own switch.
+- Added the **Divider hover glow** switch; dragging the native splitter is unaffected when the glow is off.
+- Improved layout compatibility across codex-ui tiled/mica modes and native DSH.

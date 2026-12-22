@@ -30,7 +30,7 @@ git remote add origin https://github.com/Godheimarw/dsh-efficient-ui.git
 
 ## 第四步：发布到 npm（已完成）
 
-- npm 包已发布：https://www.npmjs.com/package/dsh-efficient-ui （当前版本 1.2.0）
+- npm 包已发布：https://www.npmjs.com/package/dsh-efficient-ui （当前版本 1.3.0）
 - 后续发布需要 npm 2FA（OTP）或开启 "Bypass 2FA" 的 Granular Access Token；token 保存在 `~/.config/dsh-efficient-ui/npm-token`。
 
 以下命令保留给以后发新版本：
@@ -55,12 +55,12 @@ npm publish --access public
 
 ```bash
 npm view dsh-efficient-ui version
-# 应输出 1.2.0
+# 应输出 1.3.0
 ```
 
 > 注意：DSH 的 `dsh plugin add` 在发布后 24 小时内可能仍解析到旧版本，要立刻测试请写明确版本：
 > `dsh plugin --profile <profile> add dsh-efficient-ui@1.0.0`
-> `dsh plugin --profile <profile> add dsh-efficient-ui@1.2.0`
+> `dsh plugin --profile <profile> add dsh-efficient-ui@1.3.0`
 
 ## 第五步：上架插件市场（仓库创建满 1 天后，即 2026-12-20 19:00 之后）
 
@@ -79,7 +79,7 @@ npm view dsh-efficient-ui version
 
 1. 修改代码并 `node build.mjs` 重新生成 `client.js`
 2. 修改 `package.json` 的 `version`（遵循 semver，例如 1.0.0 → 1.0.1）
-   - 1.2.0 为整合发布：新增「会话标题完整显示」与「会话工作区标签」，并包含之前的工作区切换修复。
+   - 1.3.0 新增「分割线悬停发光」，修复左右侧栏分割线拖动与三分栏布局，并改进多环境兼容性；1.2.0 为整合发布：新增「会话标题完整显示」与「会话工作区标签」。
 3. `git add -A && git commit -m "Release vX.Y.Z" && git push`
 4. `npm publish --access public`
 5. 市场列表无需重新提 PR，会按 npm 版本自动更新（若描述/分类需要调整再改 yml）
