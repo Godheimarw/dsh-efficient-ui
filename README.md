@@ -103,7 +103,7 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 3. 新会话页可直接点击输入框上方的工作区、模式、模型胶囊；
 4. 拖动左右分割线调整侧栏宽度，原生把手仍然有效。
 
-要求 DSH `^0.3.0-rc.4`。界面文案跟随宿主语言，支持简体中文与英文。
+要求 DSH `>=0.3.0-rc.1`。界面文案跟随宿主语言，支持简体中文与英文。
 
 ## 兼容性
 
@@ -116,6 +116,14 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 插件不依赖 codex-ui 专属属性；没有 codex-ui 时，最近会话悬浮条会在原生侧栏宽度不足时自动隐藏，其余功能正常。
 
 ## 更新日志
+
+### 1.3.2
+
+- 兼容 `>=0.3.0-rc.1` 的多个 DSH 版本，不再锁定 `^0.3.0-rc.4`。
+- 修复新会话选项区被 dsh-later 待发送 dock 负边距遮挡、工作区胶囊顶部被裁切的问题。
+- 修复右侧栏宽度记忆被展开动画过渡值覆盖的问题；未恢复宿主宽度时才用存档兜底。
+- 收窄右侧分割线把手并让发光线贴左缘，避开对话区滚动条与右侧栏标签按钮。
+- 修复宽 dock 在宽视口下被误判为小标签、宽度缩成 max-content 并居中的问题。
 
 ### 1.3.1
 
@@ -171,13 +179,21 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 
 1. Install `dsh-efficient-ui` from the DSH Plugins page or plugin marketplace.
 2. Open **Settings → Efficient UI** and enable or disable features as needed.
-3. Requires DSH `^0.3.0-rc.4`. The interface copy follows the host language (Simplified Chinese and English).
+3. Requires DSH `>=0.3.0-rc.1`. The interface copy follows the host language (Simplified Chinese and English).
 
 ## Compatibility
 
 Tested with codex-ui tiled mode, codex-ui mica glass mode, and the native DSH interface without codex-ui. No codex-ui-specific attribute is required.
 
 ## Changelog
+
+### 1.3.2
+
+- Supports DSH `>=0.3.0-rc.1` instead of locking to `^0.3.0-rc.4`.
+- Fixed the new-session options area being overlapped by the dsh-later pending dock's negative margin (which clipped the top of the workspace capsule).
+- Fixed right sidebar width memory being overwritten by mid-animation transient widths; saved width now acts only as a fallback when the host has not restored it.
+- Narrowed the right splitter hit area and aligned the glow line to its left edge, avoiding the conversation scrollbar and right-panel tab buttons.
+- Fixed wide docks being mistaken for small capsules on wide viewports and shrinking to max-content.
 
 ### 1.3.1
 
