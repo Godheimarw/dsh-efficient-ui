@@ -544,14 +544,19 @@ function createHeroOptionsModule(require, t, heroStore) {
     }, [target])
 
     // 宿主的 composer 插槽经 display:contents 包装，flex order 无法把它放到输入框前面；
-    // 直接把本插件的节点插到 composer bar 之前。
+    // 直接把本插件的节点插到 dock 插槽之前（没有 dock 时退回 composer bar 之前）。
+    // dsh-later 的待发送 dock 用负边距贴住输入卡片，若选项区排在 dock 之后，
+    // 负边距会压到选项区上并裁掉工作区胶囊顶部，所以必须先于 dock 插槽。
     React.useLayoutEffect(() => {
       if (!target) return
       const host = hostRef.current
       if (!host || host.parentElement !== target) return
-      const bar = Array.from(target.children)
-        .find(el => el.getAttribute('data-slot') === 'conversation.composer.bar')
-      if (bar && host.nextElementSibling !== bar) target.insertBefore(host, bar)
+      const anchor = Array.from(target.children)
+        .find(el => {
+          const slot = el.getAttribute('data-slot')
+          return slot === 'conversation.input.dock' || slot === 'conversation.composer.bar'
+        })
+      if (anchor && host.nextElementSibling !== anchor) target.insertBefore(host, anchor)
     })
 
     React.useEffect(() => () => {
