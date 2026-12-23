@@ -100,13 +100,21 @@ ${ACTIVE} [class*="_column"] {
 [data-dcu-width-handle] {
   display: none !important;
 }
-/* 分割线仍用宿主原生把手；只加宽命中区（36px，覆盖视觉边框线），不做光标变化。
-   鼠标移到边界上时，只让相邻区域之间那条分割线本身发亮；不整框高亮、不新增自定义滑杆。 */
-[data-side="sidebar"],
-[data-side="rightbar"] {
+/* 分割线仍用宿主原生把手；只加宽命中区（覆盖视觉边框线），不做光标变化。
+   鼠标移到边界上时，只让相邻区域之间那条分割线本身发亮；不整框高亮、不新增自定义滑杆。
+   左侧把手保持 36px 居中（不遮左栏滚动条）；
+   右侧把手只向右侧栏内侧延伸 10px（x=860..870），避开对话区滚动条（x=852..860），
+   也不遮挡右侧栏 x≈875 起的标签按钮。 */
+[data-side="sidebar"] {
   width: 36px !important;
   min-width: 36px !important;
   margin-left: -18px !important;
+  cursor: default !important;
+}
+[data-side="rightbar"] {
+  width: 10px !important;
+  min-width: 10px !important;
+  margin-left: 0 !important;
   cursor: default !important;
 }
 [data-side="sidebar"]::after,
@@ -122,6 +130,10 @@ ${ACTIVE} [class*="_column"] {
   border-radius: 1px;
   pointer-events: none;
   transition: background-color .15s ease, box-shadow .15s ease;
+}
+/* 右侧把手左缘即实际分割线（x=860），发光线贴左缘居中，不随把手收窄而右移 */
+[data-side="rightbar"]::after {
+  left: 0;
 }
 html:not([data-lc-split-glow="off"]) [data-side="sidebar"]:hover::after,
 html:not([data-lc-split-glow="off"]) [data-side="rightbar"]:hover::after {
@@ -506,7 +518,11 @@ nav[aria-label="Turn navigation"] {
             if (el.closest('[class*="headline"]')) continue
             const r = el.getBoundingClientRect()
             if (r.width <= 0 || r.height <= 0) continue
-            if (r.width < box.width * 0.6) center(el, box)
+            // dsh-later 待发送 dock 的宽度受 --dsh-composer-card-max-width 限制，
+            // 在宽视口下初始宽度可能小于列宽的 60%，但它是整宽面板，必须按列宽拉伸；
+            // 否则会被当成小标签走 center()，inline width 缩成 max-content 并居中。
+            const wideDock = el.matches('.ss-dock-root, [data-ss-dock]')
+            if (!wideDock && r.width < box.width * 0.6) center(el, box)
             else pinPadded(el, box, 0)
           }
         }
