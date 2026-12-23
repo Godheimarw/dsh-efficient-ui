@@ -412,13 +412,21 @@ ${ACTIVE} [class*="_column"] {
 [data-dcu-width-handle] {
   display: none !important;
 }
-/* 分割线仍用宿主原生把手；只加宽命中区（36px，覆盖视觉边框线），不做光标变化。
-   鼠标移到边界上时，只让相邻区域之间那条分割线本身发亮；不整框高亮、不新增自定义滑杆。 */
-[data-side="sidebar"],
-[data-side="rightbar"] {
+/* 分割线仍用宿主原生把手；只加宽命中区（覆盖视觉边框线），不做光标变化。
+   鼠标移到边界上时，只让相邻区域之间那条分割线本身发亮；不整框高亮、不新增自定义滑杆。
+   左侧把手保持 36px 居中（不遮左栏滚动条）；
+   右侧把手只向右侧栏内侧延伸 10px（x=860..870），避开对话区滚动条（x=852..860），
+   也不遮挡右侧栏 x≈875 起的标签按钮。 */
+[data-side="sidebar"] {
   width: 36px !important;
   min-width: 36px !important;
   margin-left: -18px !important;
+  cursor: default !important;
+}
+[data-side="rightbar"] {
+  width: 10px !important;
+  min-width: 10px !important;
+  margin-left: 0 !important;
   cursor: default !important;
 }
 [data-side="sidebar"]::after,
@@ -434,6 +442,10 @@ ${ACTIVE} [class*="_column"] {
   border-radius: 1px;
   pointer-events: none;
   transition: background-color .15s ease, box-shadow .15s ease;
+}
+/* 右侧把手左缘即实际分割线（x=860），发光线贴左缘居中，不随把手收窄而右移 */
+[data-side="rightbar"]::after {
+  left: 0;
 }
 html:not([data-lc-split-glow="off"]) [data-side="sidebar"]:hover::after,
 html:not([data-lc-split-glow="off"]) [data-side="rightbar"]:hover::after {
@@ -818,7 +830,11 @@ nav[aria-label="Turn navigation"] {
             if (el.closest('[class*="headline"]')) continue
             const r = el.getBoundingClientRect()
             if (r.width <= 0 || r.height <= 0) continue
-            if (r.width < box.width * 0.6) center(el, box)
+            // dsh-later 待发送 dock 的宽度受 --dsh-composer-card-max-width 限制，
+            // 在宽视口下初始宽度可能小于列宽的 60%，但它是整宽面板，必须按列宽拉伸；
+            // 否则会被当成小标签走 center()，inline width 缩成 max-content 并居中。
+            const wideDock = el.matches('.ss-dock-root, [data-ss-dock]')
+            if (!wideDock && r.width < box.width * 0.6) center(el, box)
             else pinPadded(el, box, 0)
           }
         }
@@ -1770,6 +1786,8 @@ function createLayoutMemoryModule(require) {
 
     const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
     const isNum = (v) => typeof v === 'number' && Number.isFinite(v)
+    /** 右侧栏宽度是否有效（store 与 DOM 回退共用同一门槛）。 */
+    const validRightbarWidth = (v) => isNum(v) && v >= RIGHTBAR_MIN
 
     /** 读取存档；任何异常都退化成空对象，绝不让布局崩在坏数据上。 */
     function readSaved() {
@@ -1882,29 +1900,48 @@ function createLayoutMemoryModule(require) {
           }
           // 快照原始值（见上面的 ⚠）。
           prev = { sidebar: state.sidebar, viewportWidth: state.viewportWidth, narrowExpanded: state.narrowExpanded }
+          // 右侧栏宽度也在变更当帧记下：拖动和 openRightbar 都会更新 store 的
+          // layoutInfo.rightbar，这是权威值，不受展开过渡动画影响。
+          if (validRightbarWidth(state.rightbar)) {
+            lastRightbarWidth = Math.round(state.rightbar)
+          }
         }
 
         /** 当前快照 → 要持久化的那份数据。 */
         function snapshot() {
           const state = instance.getSnapshot().layoutInfo
           let rightbarWidth = lastRightbarWidth
-          try {
-            const panel = document.querySelector('[data-sidebar-right-panel]')
-            const open = panel !== null
-              && panel.getAttribute('data-sidebar-right-panel') === 'push'
-              && panel.hasAttribute('data-sidebar-right-open')
-            const col = open ? document.querySelector('[data-rightbar-col]') : null
-            if (col !== null) {
-              const width = Math.round(col.getBoundingClientRect().width)
-              if (isNum(width) && width >= RIGHTBAR_MIN) {
-                lastRightbarWidth = width
-                rightbarWidth = width
+          // 优先用 ui-layout store 的权威宽度：拖动与 openRightbar 都会更新它，
+          // 与 DOM 最终宽度一致。不能用展开动画中的 DOM 宽度：宿主展开右侧栏时
+          // 宽度从 0 过渡到目标值，250ms 写盘防抖恰好落在动画中途，把过渡值
+          // 存进存档后，下次恢复会覆盖宿主宽度，表现为「不记忆右侧栏位置」。
+          if (validRightbarWidth(state.rightbar)) {
+            rightbarWidth = Math.round(state.rightbar)
+            lastRightbarWidth = rightbarWidth
+          } else {
+            // 仅当 store 没有有效宽度时才回退到 DOM，并严格排除隐藏面板与动画中的瞬态值：
+            // 页面可能同时挂载多个 [data-sidebar-right-panel]（旧会话面板宽度为 0），
+            // 且展开期间面板带 data-sidebar-right-opening，必须等它移除后再测。
+            try {
+              const panels = document.querySelectorAll('[data-sidebar-right-panel]')
+              for (const panel of panels) {
+                if (panel.getAttribute('data-sidebar-right-panel') !== 'push') continue
+                if (!(panel.getBoundingClientRect().width > 0)) continue
+                if (!panel.hasAttribute('data-sidebar-right-open')) continue
+                if (panel.hasAttribute('data-sidebar-right-opening')) continue
+                const col = panel.querySelector('[data-rightbar-col]') || document.querySelector('[data-rightbar-col]')
+                if (col === null) continue
+                const width = Math.round(col.getBoundingClientRect().width)
+                if (validRightbarWidth(width)) {
+                  lastRightbarWidth = width
+                  rightbarWidth = width
+                  break
+                }
               }
+            } catch (_) {
+              /* 读取 DOM 宽度失败时退回上一次记录 */
             }
-          } catch (_) {
-            /* 读取 DOM 宽度失败时退回上一次记录 */
           }
-          if (rightbarWidth === null && isNum(state.rightbar)) rightbarWidth = state.rightbar
           return {
             sidebarWidth: lastExpandedWidth,
             sidebarCollapsed: lastCollapsed,
@@ -2038,8 +2075,14 @@ function createLayoutMemoryModule(require) {
             }
           }
 
-          // 右栏：宿主不保存像素宽度偏好，补上（带上界，防止坏数据撑爆布局）。
-          if (isNum(saved.rightbarWidth) && saved.rightbarWidth >= RIGHTBAR_MIN) {
+          // 右栏：宿主已把宽度持久化到 dsh.layout.widths 并在启动时恢复到
+          // layoutInfo.rightbar。此时不能再调用 setRightbar 覆盖宿主的值，
+          // 否则旧版存档里记下的展开动画过渡宽度会一直生效。
+          const hostRightbar = instance.getSnapshot().layoutInfo.rightbar
+          if (validRightbarWidth(hostRightbar)) {
+            lastRightbarWidth = Math.round(hostRightbar)
+          } else if (isNum(saved.rightbarWidth) && saved.rightbarWidth >= RIGHTBAR_MIN) {
+            // 宿主未恢复宽度时才用存档兜底（带上界，防止坏数据撑爆布局）。
             const boundedRight = Math.min(saved.rightbarWidth, Math.round(window.innerWidth * 0.7))
             lastRightbarWidth = boundedRight
             instance.actions.setRightbar(boundedRight)
@@ -3511,14 +3554,19 @@ function createHeroOptionsModule(require, t, heroStore) {
     }, [target])
 
     // 宿主的 composer 插槽经 display:contents 包装，flex order 无法把它放到输入框前面；
-    // 直接把本插件的节点插到 composer bar 之前。
+    // 直接把本插件的节点插到 dock 插槽之前（没有 dock 时退回 composer bar 之前）。
+    // dsh-later 的待发送 dock 用负边距贴住输入卡片，若选项区排在 dock 之后，
+    // 负边距会压到选项区上并裁掉工作区胶囊顶部，所以必须先于 dock 插槽。
     React.useLayoutEffect(() => {
       if (!target) return
       const host = hostRef.current
       if (!host || host.parentElement !== target) return
-      const bar = Array.from(target.children)
-        .find(el => el.getAttribute('data-slot') === 'conversation.composer.bar')
-      if (bar && host.nextElementSibling !== bar) target.insertBefore(host, bar)
+      const anchor = Array.from(target.children)
+        .find(el => {
+          const slot = el.getAttribute('data-slot')
+          return slot === 'conversation.input.dock' || slot === 'conversation.composer.bar'
+        })
+      if (anchor && host.nextElementSibling !== anchor) target.insertBefore(host, anchor)
     })
 
     React.useEffect(() => () => {
