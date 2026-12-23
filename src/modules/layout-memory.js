@@ -17,6 +17,8 @@ function createLayoutMemoryModule(require) {
 
     const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
     const isNum = (v) => typeof v === 'number' && Number.isFinite(v)
+    /** 右侧栏宽度是否有效（store 与 DOM 回退共用同一门槛）。 */
+    const validRightbarWidth = (v) => isNum(v) && v >= RIGHTBAR_MIN
 
     /** 读取存档；任何异常都退化成空对象，绝不让布局崩在坏数据上。 */
     function readSaved() {
@@ -129,29 +131,48 @@ function createLayoutMemoryModule(require) {
           }
           // 快照原始值（见上面的 ⚠）。
           prev = { sidebar: state.sidebar, viewportWidth: state.viewportWidth, narrowExpanded: state.narrowExpanded }
+          // 右侧栏宽度也在变更当帧记下：拖动和 openRightbar 都会更新 store 的
+          // layoutInfo.rightbar，这是权威值，不受展开过渡动画影响。
+          if (validRightbarWidth(state.rightbar)) {
+            lastRightbarWidth = Math.round(state.rightbar)
+          }
         }
 
         /** 当前快照 → 要持久化的那份数据。 */
         function snapshot() {
           const state = instance.getSnapshot().layoutInfo
           let rightbarWidth = lastRightbarWidth
-          try {
-            const panel = document.querySelector('[data-sidebar-right-panel]')
-            const open = panel !== null
-              && panel.getAttribute('data-sidebar-right-panel') === 'push'
-              && panel.hasAttribute('data-sidebar-right-open')
-            const col = open ? document.querySelector('[data-rightbar-col]') : null
-            if (col !== null) {
-              const width = Math.round(col.getBoundingClientRect().width)
-              if (isNum(width) && width >= RIGHTBAR_MIN) {
-                lastRightbarWidth = width
-                rightbarWidth = width
+          // 优先用 ui-layout store 的权威宽度：拖动与 openRightbar 都会更新它，
+          // 与 DOM 最终宽度一致。不能用展开动画中的 DOM 宽度：宿主展开右侧栏时
+          // 宽度从 0 过渡到目标值，250ms 写盘防抖恰好落在动画中途，把过渡值
+          // 存进存档后，下次恢复会覆盖宿主宽度，表现为「不记忆右侧栏位置」。
+          if (validRightbarWidth(state.rightbar)) {
+            rightbarWidth = Math.round(state.rightbar)
+            lastRightbarWidth = rightbarWidth
+          } else {
+            // 仅当 store 没有有效宽度时才回退到 DOM，并严格排除隐藏面板与动画中的瞬态值：
+            // 页面可能同时挂载多个 [data-sidebar-right-panel]（旧会话面板宽度为 0），
+            // 且展开期间面板带 data-sidebar-right-opening，必须等它移除后再测。
+            try {
+              const panels = document.querySelectorAll('[data-sidebar-right-panel]')
+              for (const panel of panels) {
+                if (panel.getAttribute('data-sidebar-right-panel') !== 'push') continue
+                if (!(panel.getBoundingClientRect().width > 0)) continue
+                if (!panel.hasAttribute('data-sidebar-right-open')) continue
+                if (panel.hasAttribute('data-sidebar-right-opening')) continue
+                const col = panel.querySelector('[data-rightbar-col]') || document.querySelector('[data-rightbar-col]')
+                if (col === null) continue
+                const width = Math.round(col.getBoundingClientRect().width)
+                if (validRightbarWidth(width)) {
+                  lastRightbarWidth = width
+                  rightbarWidth = width
+                  break
+                }
               }
+            } catch (_) {
+              /* 读取 DOM 宽度失败时退回上一次记录 */
             }
-          } catch (_) {
-            /* 读取 DOM 宽度失败时退回上一次记录 */
           }
-          if (rightbarWidth === null && isNum(state.rightbar)) rightbarWidth = state.rightbar
           return {
             sidebarWidth: lastExpandedWidth,
             sidebarCollapsed: lastCollapsed,
@@ -285,8 +306,14 @@ function createLayoutMemoryModule(require) {
             }
           }
 
-          // 右栏：宿主不保存像素宽度偏好，补上（带上界，防止坏数据撑爆布局）。
-          if (isNum(saved.rightbarWidth) && saved.rightbarWidth >= RIGHTBAR_MIN) {
+          // 右栏：宿主已把宽度持久化到 dsh.layout.widths 并在启动时恢复到
+          // layoutInfo.rightbar。此时不能再调用 setRightbar 覆盖宿主的值，
+          // 否则旧版存档里记下的展开动画过渡宽度会一直生效。
+          const hostRightbar = instance.getSnapshot().layoutInfo.rightbar
+          if (validRightbarWidth(hostRightbar)) {
+            lastRightbarWidth = Math.round(hostRightbar)
+          } else if (isNum(saved.rightbarWidth) && saved.rightbarWidth >= RIGHTBAR_MIN) {
+            // 宿主未恢复宽度时才用存档兜底（带上界，防止坏数据撑爆布局）。
             const boundedRight = Math.min(saved.rightbarWidth, Math.round(window.innerWidth * 0.7))
             lastRightbarWidth = boundedRight
             instance.actions.setRightbar(boundedRight)
