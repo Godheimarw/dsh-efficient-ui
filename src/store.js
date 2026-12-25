@@ -13,6 +13,7 @@ function createEfficientUIStore() {
     { id: 'left-align' },
     { id: 'left-split-glow' },
     { id: 'layout-memory' },
+    { id: 'rightbar-remember' },
     { id: 'session-recent' },
     { id: 'hero-options' },
     { id: 'heroWorkspace' },

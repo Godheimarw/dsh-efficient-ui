@@ -88,6 +88,7 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 | 会话左对齐 | 对话列与输入框左对齐、共享内容区域，并提供「记录」页签。 |
 | 分割线悬停发光 | 鼠标移到左右分割线时让分割线发亮；关闭后不再发亮，仍可拖动。 |
 | 布局记忆 | 记住左/右侧栏、底部面板尺寸与折叠状态，重新打开后恢复。 |
+| 新会话右侧栏记忆 | 记住你上次手动展开/折叠右侧栏的状态，新建会话时自动沿用。 |
 | 最近会话 | 会话按最近活动排序，并在侧栏顶部显示正在进行和刚结束的会话。 |
 | 新会话选项展开 | 新会话页把工作区、模式、模型直接展开在输入框上方。 |
 | 工作区胶囊行 | 单独开关新会话页的工作区选择行（关闭后「新建项目」入口也隐藏）。 |
@@ -116,6 +117,10 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 插件不依赖 codex-ui 专属属性；没有 codex-ui 时，最近会话悬浮条会在原生侧栏宽度不足时自动隐藏，其余功能正常。
 
 ## 更新日志
+
+### 1.4.0
+
+- 新增「新会话右侧栏记忆」开关（默认开启）：新建会话时沿用上次手动展开/折叠右侧栏的状态，可在「设置 → 高效UI」单独关闭。
 
 ### 1.3.2
 
@@ -167,6 +172,7 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 | Left-aligned chat | Left-aligns the conversation column and composer within one shared content area and adds a Records tab. |
 | Divider hover glow | Glows the divider line when hovering a splitter; turning it off hides the glow while dragging still works. |
 | Layout memory | Remembers the left sidebar width/collapsed state, right panel width and bottom panel height. |
+| New-session right sidebar memory | Remembers your last manual right-sidebar expand/collapse state and applies it to new sessions. |
 | Recent sessions | Sorts the session list by last activity and shows running/recently finished sessions at the top of the sidebar. |
 | Expand new-session options | Shows workspaces, modes and models inline above the composer on the new-session page. |
 | Workspace capsule row | Toggle the workspace row independently (this also hides the New project entry). |
@@ -186,6 +192,10 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 Tested with codex-ui tiled mode, codex-ui mica glass mode, and the native DSH interface without codex-ui. No codex-ui-specific attribute is required.
 
 ## Changelog
+
+### 1.4.0
+
+- Added the "New-session right sidebar memory" switch (on by default): new sessions reuse your last manual right-sidebar expand/collapse state, and can be turned off in Settings → Efficient UI.
 
 ### 1.3.2
 

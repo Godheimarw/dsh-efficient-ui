@@ -12,6 +12,7 @@ function applyEfficientUI(ctx, require) {
   const MODULES = [
     { id: 'left-align', plugin: { ...createLeftAlignModule(require, t, store), name: 'dsh-efficient-ui/left-align' } },
     { id: 'layout-memory', plugin: { ...createLayoutMemoryModule(require), name: 'dsh-efficient-ui/layout-memory' } },
+    { id: 'rightbar-remember', plugin: { ...createRightbarRememberModule(require), name: 'dsh-efficient-ui/rightbar-remember' } },
     { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
     { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t, store), name: 'dsh-efficient-ui/hero-options' } },
     { id: 'title-expand', plugin: { ...createTitleExpandModule(require, t), name: 'dsh-efficient-ui/title-expand' } },

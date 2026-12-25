@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Efficient UI",
-    "description": "Optional interface enhancements for DSH: left-aligned chat, layout memory, recent sessions, expanded new-session options, a full session title, and a current-workspace label. Toggle each feature in Settings → Efficient UI; changes apply immediately. The interface copy follows the host language and supports Simplified Chinese and English."
+    "description": "Optional interface enhancements for DSH: left-aligned chat, layout memory, new-session right sidebar memory, recent sessions, expanded new-session options, a full session title, and a current-workspace label. Toggle each feature in Settings → Efficient UI; changes apply immediately. The interface copy follows the host language and supports Simplified Chinese and English."
   }
 }

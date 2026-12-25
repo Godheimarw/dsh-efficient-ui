@@ -1,6 +1,6 @@
 /**
  * 高效UI插件 —— 浏览器侧入口（由 build.mjs 从 src/ 生成，请勿直接修改本文件）。
- * 功能模块：会话左对齐 / 布局记忆 / 最近会话。
+ * 功能模块：会话左对齐 / 布局记忆 / 新会话右侧栏记忆 / 最近会话。
  */
 window.__ModuleLoader__.load({
   id: 'dsh-efficient-ui',
@@ -27,6 +27,8 @@ const EFFICIENT_UI_MESSAGES = {
     'feature.left-split-glow.description': '鼠标移到左右分割线时让分割线发亮；关闭后不再发亮，仍可正常拖动。',
     'feature.layout-memory.title': '布局记忆',
     'feature.layout-memory.description': '记住左侧栏宽度与折叠状态、右侧面板宽度和底部面板高度，刷新后自动恢复。',
+    'feature.rightbar-remember.title': '新会话右侧栏记忆',
+    'feature.rightbar-remember.description': '记住你上次手动展开或折叠右侧栏的状态，新建会话时沿用；已有会话的展开状态不受影响。',
     'feature.session-recent.title': '最近会话',
     'feature.session-recent.description': '会话列表按最后活动时间排序，并在侧栏顶部显示正在进行和刚结束的会话。',
     'feature.hero-options.title': '新会话选项展开',
@@ -93,6 +95,8 @@ const EFFICIENT_UI_MESSAGES = {
     'feature.left-split-glow.description': 'Glows the divider line when hovering over the left or right splitter. Turning it off hides the glow; dragging still works.',
     'feature.layout-memory.title': 'Layout memory',
     'feature.layout-memory.description': 'Remembers the left sidebar width and collapsed state, the right panel width, and the bottom panel height, and restores them after reload.',
+    'feature.rightbar-remember.title': 'New-session right sidebar memory',
+    'feature.rightbar-remember.description': 'Remembers your last manual expand/collapse of the right sidebar and applies it to new sessions; existing sessions keep their own state.',
     'feature.session-recent.title': 'Recent sessions',
     'feature.session-recent.description': 'Sorts the session list by last activity and shows running and recently finished sessions at the top of the sidebar.',
     'feature.hero-options.title': 'Expand new-session options',
@@ -191,6 +195,7 @@ function createEfficientUIStore() {
     { id: 'left-align' },
     { id: 'left-split-glow' },
     { id: 'layout-memory' },
+    { id: 'rightbar-remember' },
     { id: 'session-recent' },
     { id: 'hero-options' },
     { id: 'heroWorkspace' },
@@ -2262,6 +2267,136 @@ function createLayoutMemoryModule(require) {
     }
 }
 
+/**
+ * 高效UI插件 —— 新会话右侧栏初始展开状态记忆。
+ *
+ * 偏好只由用户主动展开/折叠右侧栏写入（localStorage 键 dsh.sidebar-right.remember-expanded），
+ * 新会话还没有按会话存档时按该偏好合成初始布局；已有会话仍读各自的存档，不受影响。
+ */
+function createRightbarRememberModule(require) {
+  const PREF_KEY = 'dsh.sidebar-right.remember-expanded'
+  const LAYOUT_PREFIX = 'dsh.sidebar-right.v1.'
+
+  function readPref(storage) {
+    try {
+      const raw = storage.getItem(PREF_KEY)
+      return raw === 'true' ? true : raw === 'false' ? false : undefined
+    } catch (_) { return undefined }
+  }
+
+  function writePref(storage, expanded) {
+    try { storage.setItem(PREF_KEY, expanded ? 'true' : 'false') } catch (_) { /* 忽略写入失败 */ }
+  }
+
+  /** 生成一份符合 dockkit 校验的最小存档；若本机已有 guide 页模板则一并带上，展开即可直接看到开始页。 */
+  function buildSnapshot(storage, origGetItem, expanded) {
+    let sampleTab
+    try {
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i)
+        if (key === null || key.indexOf(LAYOUT_PREFIX) !== 0) continue
+        const sessionId = key.slice(LAYOUT_PREFIX.length)
+        if (!sessionId) continue
+        const raw = origGetItem.call(storage, key)
+        if (!raw) continue
+        const saved = JSON.parse(raw)
+        const layout = saved && saved.bySession && saved.bySession[sessionId] && saved.bySession[sessionId].layout
+        if (!layout || !layout.tabs) continue
+        const guide = Object.values(layout.tabs).find(tab => tab && tab.kind === 'guide')
+        if (guide) {
+          sampleTab = { id: 'tab1', kind: guide.kind, contentId: guide.contentId || 'sidebar://guide', title: guide.title || '' }
+          break
+        }
+      }
+    } catch (_) { /* 模板缺失时使用空 pane */ }
+
+    const hasTab = sampleTab !== undefined
+    const tabs = hasTab ? { tab1: sampleTab } : {}
+    const pane = { kind: 'pane', id: 'pane1', host: 'dock', tabs: hasTab ? ['tab1'] : [] }
+    if (hasTab) pane.activeTabId = 'tab1'
+    return JSON.stringify({
+      bySession: {
+        __SIDEBAR_SESSION__: {
+          layout: {
+            nodes: { pane1: pane },
+            tabs: tabs,
+            rootId: 'pane1',
+            floats: [],
+            activePaneId: 'pane1',
+            expanded: Boolean(expanded),
+            mode: 'push'
+          },
+          minted: hasTab ? 1 : 0
+        }
+      }
+    })
+  }
+
+  return {
+    inject: ['sidebarRight'],
+    apply(ctx) {
+      const storage = window.localStorage
+      if (!storage || !window.Storage) return
+
+      // 1. 只在按会话存档不存在时补初始布局；一旦真实存档写入就不再介入。
+      ctx.effect(() => {
+        const proto = window.Storage.prototype
+        const origGetItem = proto.getItem
+        const wrappedGetItem = function (key) {
+          const raw = origGetItem.call(this, key)
+          if (this !== storage || raw !== null || typeof key !== 'string') return raw
+          if (key.indexOf(LAYOUT_PREFIX) !== 0 || key.length === LAYOUT_PREFIX.length) return raw
+          const pref = readPref(storage)
+          if (pref === undefined) return raw
+          try {
+            const tpl = JSON.parse(buildSnapshot(storage, origGetItem, pref))
+            const sid = key.slice(LAYOUT_PREFIX.length)
+            return JSON.stringify({ bySession: { [sid]: tpl.bySession.__SIDEBAR_SESSION__ } })
+          } catch (_) { return raw }
+        }
+        proto.getItem = wrappedGetItem
+        return () => {
+          try { if (proto.getItem === wrappedGetItem) proto.getItem = origGetItem } catch (_) { /* 忽略还原失败 */ }
+        }
+      }, 'rightbar-remember: initial layout hook')
+
+      // 2. 记录用户点击头部展开/收起按钮的选择。
+      ctx.effect(() => {
+        const onClick = (event) => {
+          const target = event.target
+          if (!target || typeof target.closest !== 'function') return
+          if (target.closest('[data-sidebar-right-expand]')) writePref(storage, true)
+          else if (target.closest('[data-sidebar-right-toggle]')) writePref(storage, false)
+        }
+        document.addEventListener('click', onClick, true)
+        return () => document.removeEventListener('click', onClick, true)
+      }, 'rightbar-remember: button listener')
+
+      // 3. 记录快捷键 / 服务调用触发的 toggleExpanded 结果（窄屏自动折叠不会走到这里）。
+      ctx.effect(() => {
+        const sidebar = ctx.sidebarRight
+        if (!sidebar || typeof sidebar.toggleExpanded !== 'function') return
+        const hadOwn = Object.prototype.hasOwnProperty.call(sidebar, 'toggleExpanded')
+        const origDesc = hadOwn ? Object.getOwnPropertyDescriptor(sidebar, 'toggleExpanded') : undefined
+        const origToggle = sidebar.toggleExpanded
+        try {
+          sidebar.toggleExpanded = function (...args) {
+            const result = origToggle.apply(this, args)
+            try { writePref(storage, Boolean(sidebar.isExpanded())) } catch (_) { /* 忽略 */ }
+            return result
+          }
+        } catch (_) { return }
+        return () => {
+          try {
+            if (hadOwn && origDesc) Object.defineProperty(sidebar, 'toggleExpanded', origDesc)
+            else { sidebar.toggleExpanded = origToggle; delete sidebar.toggleExpanded }
+          } catch (_) { /* 忽略 */ }
+        }
+      }, 'rightbar-remember: toggleExpanded hook')
+    },
+  }
+}
+
 /* dsh-session-recency client extracted into a toggleable module */
 function createSessionRecencyModule(require, t) {
 
@@ -4286,6 +4421,7 @@ function applyEfficientUI(ctx, require) {
   const MODULES = [
     { id: 'left-align', plugin: { ...createLeftAlignModule(require, t, store), name: 'dsh-efficient-ui/left-align' } },
     { id: 'layout-memory', plugin: { ...createLayoutMemoryModule(require), name: 'dsh-efficient-ui/layout-memory' } },
+    { id: 'rightbar-remember', plugin: { ...createRightbarRememberModule(require), name: 'dsh-efficient-ui/rightbar-remember' } },
     { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
     { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t, store), name: 'dsh-efficient-ui/hero-options' } },
     { id: 'title-expand', plugin: { ...createTitleExpandModule(require, t), name: 'dsh-efficient-ui/title-expand' } },
