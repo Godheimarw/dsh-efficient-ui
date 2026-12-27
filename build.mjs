@@ -12,13 +12,13 @@ const read = (p) => readFileSync(join(here, p), 'utf8')
 const parts = [
   read('src/i18n.js'),
   read('src/store.js'),
+  read('src/modules/environment-badge.js'),
   read('src/modules/left-align.js'),
   read('src/modules/layout-memory.js'),
   read('src/modules/rightbar-remember.js'),
   read('src/modules/session-recency.js'),
   read('src/modules/hero-options.js'),
   read('src/modules/title-expand.js'),
-  read('src/modules/workspace-badge.js'),
   read('src/settings.js'),
   read('src/main.js'),
 ]

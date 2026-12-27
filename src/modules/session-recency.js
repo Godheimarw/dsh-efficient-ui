@@ -592,6 +592,28 @@ function createSessionRecencyModule(require, t) {
       );
 
       const items = [];
+      // 已完成会话优先显示在上面：有已完成条目时先渲染它们，再渲染进行中会话。
+      // 没有已完成条目时保持原样，只显示进行中会话。
+      done.forEach(function (row) {
+        items.push(h('button', {
+          key: 'd-' + row.id,
+          type: 'button',
+          className: 'dsr-row',
+          'data-kind': 'done',
+          'data-session-id': row.id,
+          title: t('recency.doneTitle', { title: row.title }),
+          onClick: function () { open(row.id); dismiss(row.id); },
+        },
+          h('span', { key: 'dot', className: 'dsr-dot', 'aria-hidden': 'true' }),
+          h('span', { key: 'name', className: 'dsr-name' }, row.title),
+          h('span', { key: 'meta', className: 'dsr-meta' }, relative(row.updatedAt, now)),
+        ));
+      });
+
+      if (active.length > 0 && done.length > 0) {
+        items.push(h('div', { key: 'sep', className: 'dsr-sep', 'aria-hidden': 'true' }));
+      }
+
       active.forEach(function (row) {
         items.push(h('button', {
           key: 'a-' + row.id,
@@ -606,26 +628,6 @@ function createSessionRecencyModule(require, t) {
           h('span', { key: 'name', className: 'dsr-name' }, row.title),
           h('span', { key: 'meta', className: 'dsr-meta' },
             row.pending ? pendingLabel(row.pending) : relative(row.updatedAt, now)),
-        ));
-      });
-
-      if (active.length > 0 && done.length > 0) {
-        items.push(h('div', { key: 'sep', className: 'dsr-sep', 'aria-hidden': 'true' }));
-      }
-
-      done.forEach(function (row) {
-        items.push(h('button', {
-          key: 'd-' + row.id,
-          type: 'button',
-          className: 'dsr-row',
-          'data-kind': 'done',
-          'data-session-id': row.id,
-          title: t('recency.doneTitle', { title: row.title }),
-          onClick: function () { open(row.id); dismiss(row.id); },
-        },
-          h('span', { key: 'dot', className: 'dsr-dot', 'aria-hidden': 'true' }),
-          h('span', { key: 'name', className: 'dsr-name' }, row.title),
-          h('span', { key: 'meta', className: 'dsr-meta' }, relative(row.updatedAt, now)),
         ));
       });
 

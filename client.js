@@ -22,7 +22,7 @@ const EFFICIENT_UI_MESSAGES = {
     'settings.title': '高效UI插件',
     'settings.subtitle': '按需开启以下功能，更改即时生效并保存在本机浏览器。',
     'feature.left-align.title': '会话左对齐',
-    'feature.left-align.description': '把会话列和输入框改为左对齐并共享同一内容矩形，同时提供「记录」页签。',
+    'feature.left-align.description': '把会话列和输入框改为左对齐并共享同一内容矩形，同时提供「记录」页签；隐藏右上角环境面板，把环境信息移到会话顶栏右下方。',
     'feature.left-split-glow.title': '分割线悬停发光',
     'feature.left-split-glow.description': '鼠标移到左右分割线时让分割线发亮；关闭后不再发亮，仍可正常拖动。',
     'feature.layout-memory.title': '布局记忆',
@@ -41,9 +41,11 @@ const EFFICIENT_UI_MESSAGES = {
     'feature.heroModel.description': '在新会话页显示模型选择行；关闭后隐藏该行，不影响其它选项。',
     'feature.title-expand.title': '会话标题完整显示',
     'feature.title-expand.description': '标题栏不再固定截断宽度，空间够时显示完整名称；确实放不下才省略。悬停或点击标题可查看完整文本。',
-    'feature.workspace-badge.title': '会话工作区标签',
-    'feature.workspace-badge.description': '在会话头部页签行右侧靠右显示当前任务所属工作区。',
+    'header.environment': '环境',
     'header.workspace': '工作区',
+    'header.mainFolder': '主目录',
+    'header.host': '执行主机',
+    'header.editWorkspace': '编辑工作区',
     'header.fullTitle': '完整标题',
     'heroOptions.workspaces': '工作区',
     'heroOptions.mode': '模式',
@@ -90,7 +92,7 @@ const EFFICIENT_UI_MESSAGES = {
     'settings.title': 'Efficient UI plugin',
     'settings.subtitle': 'Turn features on or off as needed. Changes take effect immediately and are saved in this browser.',
     'feature.left-align.title': 'Left-aligned chat',
-    'feature.left-align.description': 'Left-aligns the conversation column and composer within a shared content area, and adds a Records tab.',
+    'feature.left-align.description': 'Left-aligns the conversation column and composer within a shared content area, adds a Records tab, hides the top-right environment panel, and moves its information below the session header.',
     'feature.left-split-glow.title': 'Divider hover glow',
     'feature.left-split-glow.description': 'Glows the divider line when hovering over the left or right splitter. Turning it off hides the glow; dragging still works.',
     'feature.layout-memory.title': 'Layout memory',
@@ -109,9 +111,11 @@ const EFFICIENT_UI_MESSAGES = {
     'feature.heroModel.description': 'Show the model row on the new-session page. Turning it off hides only this row.',
     'feature.title-expand.title': 'Full session title',
     'feature.title-expand.description': 'Removes the fixed truncation width so the full title shows when space allows; an ellipsis appears only when it truly does not fit. Hover or click the title to read all of it.',
-    'feature.workspace-badge.title': 'Session workspace label',
-    'feature.workspace-badge.description': 'Shows the workspace of the current session, right-aligned in the empty area of the header tab row.',
+    'header.environment': 'Environment',
     'header.workspace': 'Workspace',
+    'header.mainFolder': 'Main folder',
+    'header.host': 'Host',
+    'header.editWorkspace': 'Edit workspace',
     'header.fullTitle': 'Full title',
     'heroOptions.workspaces': 'Workspaces',
     'heroOptions.mode': 'Mode',
@@ -202,7 +206,6 @@ function createEfficientUIStore() {
     { id: 'heroMode' },
     { id: 'heroModel' },
     { id: 'title-expand' },
-    { id: 'workspace-badge' },
   ]
 
   function defaults() {
@@ -315,6 +318,264 @@ function createEfficientUIStore() {
   }
 }
 
+/* dsh-efficient-ui —— 会话环境徽标（随「会话左对齐」启用）
+ *
+ * DSH 0.4.0 在会话右上角新增了「环境」面板（工作区、主目录、执行主机与活动列表）。
+ * 该面板在会话左对齐布局下会错位并遮挡正文，因此左对齐开启时：
+ *   1. 由 left-align 的 CSS 隐藏面板与头部开关；
+ *   2. 本模块把环境信息（工作区名与编辑入口、主目录、执行主机）渲染到
+ *      会话顶栏右下方——原来「会话工作区标签」的位置。
+ * 关闭会话左对齐时本模块随模块卸载，原生面板恢复显示。
+ */
+function registerEnvironmentBadge(ctx, require, t) {
+  const React = require('react')
+  const h = React.createElement
+
+  function resolveEnvironment(sessionId, wsState, sessionState) {
+    if (!sessionId) return { workspaceId: '', title: '', workspacePath: '', cwd: '' }
+    const items = (wsState && wsState.items) || []
+    const rows = (sessionState && sessionState.byId) || {}
+    const sessionRow = rows[sessionId]
+    const cwd = sessionRow && typeof sessionRow.cwd === 'string' ? sessionRow.cwd : ''
+    const seen = new Set()
+    let cursor = sessionId
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor)
+      const byMembership = items.find((ws) => (ws.sessionIds || []).includes(cursor))
+      if (byMembership) {
+        return {
+          workspaceId: byMembership.workspaceId || '',
+          title: byMembership.title || byMembership.workspaceId || '',
+          workspacePath: typeof byMembership.path === 'string' ? byMembership.path : '',
+          cwd,
+        }
+      }
+      const row = rows[cursor]
+      if (row && typeof row.cwd === 'string' && row.cwd) {
+        const byPath = items.find((ws) => typeof ws.path === 'string' && ws.path && row.cwd.indexOf(ws.path) === 0)
+        if (byPath) {
+          return {
+            workspaceId: byPath.workspaceId || '',
+            title: byPath.title || byPath.workspaceId || '',
+            workspacePath: typeof byPath.path === 'string' ? byPath.path : '',
+            cwd,
+          }
+        }
+      }
+      cursor = row && row.parentId ? row.parentId : undefined
+    }
+    return { workspaceId: '', title: '', workspacePath: '', cwd }
+  }
+
+  /** 把路径拆成名称与父目录，与宿主环境面板主目录行一致（名称 + 父目录）。 */
+  function folderOf(path) {
+    if (!path) return null
+    const shown = String(path)
+    const trimmed = shown.replace(/[/\\]+$/, '')
+    if (trimmed === '') return { shown, name: shown, parent: '' }
+    const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\')) + 1
+    const dir = trimmed.slice(0, cut)
+    const name = trimmed.slice(cut)
+    const parent = /^(?:[/\\]|[A-Za-z]:[/\\])$/.test(dir) ? dir : dir.replace(/[/\\]+$/, '')
+    return { shown, name, parent }
+  }
+
+  /** 插槽不总会透传 sessionId，用头部现有按钮的 id 兜底取当前会话。 */
+  function findSessionIdInDom() {
+    const button = document.querySelector('[data-session-panel-toggle]')
+    if (!button) return ''
+    const id = button.id || ''
+    const prefix = 'dsh-session-panel-toggle-'
+    return id.startsWith(prefix) ? id.slice(prefix.length) : ''
+  }
+
+  function editIcon() {
+    return h('svg', {
+      width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+      stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round',
+      'aria-hidden': true,
+    },
+      h('path', { key: 'a', d: 'M2.5 4h6M11 4h2.5' }),
+      h('circle', { key: 'b', cx: 9.5, cy: 4, r: 1.5 }),
+      h('path', { key: 'c', d: 'M2.5 8h2.5M7 8h6.5' }),
+      h('circle', { key: 'd', cx: 6, cy: 8, r: 1.5 }),
+      h('path', { key: 'e', d: 'M2.5 12h6M11 12h2.5' }),
+      h('circle', { key: 'f', cx: 9.5, cy: 12, r: 1.5 }),
+    )
+  }
+
+  function folderIcon() {
+    return h('svg', {
+      width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+      stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round',
+      'aria-hidden': true,
+    },
+      h('path', { key: 'a', d: 'M1.8 3.6h4.1l1.3 1.5h7v7.3a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z' }),
+    )
+  }
+
+  function EditButtonView({ workspaceId, onEdit, label }) {
+    return h('button', {
+      type: 'button',
+      className: 'eu-env-edit',
+      title: label,
+      'aria-label': label,
+      'data-eu-environment-edit': workspaceId,
+      onClick: (event) => {
+        if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+        onEdit(workspaceId)
+      },
+    }, editIcon())
+  }
+
+  /** 仅在有权限钩子时调用钩子；无钩子时直接显示（宿主仍会在对话框侧校验权限）。 */
+  function AccessEditButton({ workspaceId, useAccess, onEdit, label }) {
+    const allowed = useAccess(workspaceId, 'workspace/rename')
+    if (!allowed) return null
+    return h(EditButtonView, { workspaceId, onEdit, label })
+  }
+
+  function FolderContent({ folder, label }) {
+    return h(React.Fragment, null,
+      h('span', { key: 'icon', className: 'eu-env-icon' }, folderIcon()),
+      h('span', { key: 'name', className: 'eu-env-folder-name' },
+        h('span', { key: 'label', className: 'eu-env-label' }, label + '：'),
+        h('span', { key: 'value', className: 'eu-env-value' }, folder.name),
+      ),
+      folder.parent
+        ? h('span', { key: 'parent', className: 'eu-env-folder-parent' }, folder.parent)
+        : null,
+    )
+  }
+
+  function PlainFolderSegment({ folder, path, label }) {
+    return h('span', {
+      className: 'eu-env-folder',
+      title: label + '：' + path,
+      'data-eu-main-folder': path,
+    }, h(FolderContent, { folder, label }))
+  }
+
+  /** 带目录右键菜单的主目录段：与原生主目录行一样可打开目录操作菜单。 */
+  function MenuFolderSegment({ folder, path, label, sessionId, useContextMenu }) {
+    const menu = useContextMenu()
+    const trigger = menu && typeof menu.getTriggerProps === 'function'
+      ? menu.getTriggerProps({ kind: 'directory', value: { sessionId, path } })
+      : null
+    const base = {
+      className: 'eu-env-folder',
+      title: label + '：' + path,
+      'data-eu-main-folder': path,
+    }
+    return h('span', trigger ? { ...trigger, ...base } : base, h(FolderContent, { folder, label }))
+  }
+
+  function EnvironmentBadgeView({ env, host, workingDirectory, ctx, t, sessionId, useAccess, useContextMenu }) {
+    const hostId = host && typeof host.id === 'string' ? host.id : ''
+    const hostCwd = host && typeof host.cwd === 'string' ? host.cwd : ''
+    const mainPath = env.cwd || workingDirectory || env.workspacePath || hostCwd
+    const folder = folderOf(mainPath)
+    if (!env.title && !folder && !hostId) return null
+    const lines = []
+    if (env.title) lines.push(t('header.workspace') + '：' + env.title)
+    if (folder) lines.push(t('header.mainFolder') + '：' + folder.shown)
+    if (hostId) lines.push(t('header.host') + '：' + hostId)
+    if (hostCwd && (!folder || hostCwd !== folder.shown)) lines.push(hostCwd)
+    const tip = lines.join('\n')
+    const children = []
+    if (env.title) {
+      children.push(h('span', { key: 'ws', className: 'eu-env-text eu-env-workspace' },
+        h('span', { key: 'label', className: 'eu-env-label' }, t('header.workspace') + '：'),
+        h('span', { key: 'value', className: 'eu-env-value' }, env.title),
+      ))
+    }
+    if (env.workspaceId) {
+      const onEdit = (workspaceId) => {
+        try {
+          const ui = ctx && typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : null
+          if (ui && typeof ui.editProject === 'function') ui.editProject(workspaceId)
+        } catch (error) {
+          console.error('[dsh-efficient-ui] 打开编辑工作区失败', error)
+        }
+      }
+      const editLabel = t('header.editWorkspace')
+      const edit = typeof useAccess === 'function'
+        ? h(AccessEditButton, { key: 'edit', workspaceId: env.workspaceId, useAccess, onEdit, label: editLabel })
+        : h(EditButtonView, { key: 'edit', workspaceId: env.workspaceId, onEdit, label: editLabel })
+      children.push(edit)
+    }
+    if (folder) {
+      if (children.length > 0) children.push(h('span', { key: 'sep1', className: 'eu-env-sep eu-env-sep-folder', 'aria-hidden': true }, '·'))
+      const FolderSegment = typeof useContextMenu === 'function' ? MenuFolderSegment : PlainFolderSegment
+      children.push(h(FolderSegment, {
+        key: 'folder',
+        folder,
+        path: folder.shown,
+        label: t('header.mainFolder'),
+        sessionId,
+        useContextMenu,
+      }))
+    }
+    if (hostId) {
+      if (children.length > 0) children.push(h('span', { key: 'sep2', className: 'eu-env-sep eu-env-sep-host', 'aria-hidden': true }, '·'))
+      children.push(h('span', { key: 'host', className: 'eu-env-text eu-env-host' },
+        h('span', { key: 'label', className: 'eu-env-label' }, t('header.host') + '：'),
+        h('span', { key: 'value', className: 'eu-env-value' }, hostId),
+      ))
+    }
+    const display = [env.title, hostId].filter(Boolean).join(' · ') || (folder ? folder.name : '')
+    return h('span', {
+      className: 'eu-env-badge',
+      title: tip,
+      'data-eu-environment': display,
+      'data-eu-main-folder': folder ? folder.shown : undefined,
+    }, children)
+  }
+
+  function HostEnvironmentBadge({ env, ctx, t, sessionId, useProjection, useAccess, useContextMenu }) {
+    const selection = useProjection('workingDirectoryHost')
+    const projected = useProjection('workingDirectory')
+    const host = selection && typeof selection === 'object' ? selection : null
+    const workingDirectory = typeof projected === 'string' ? projected : ''
+    return h(EnvironmentBadgeView, { env, host, workingDirectory, ctx, t, sessionId, useAccess, useContextMenu })
+  }
+
+  function EnvironmentBadge(props) {
+    const services = props.services
+    const ctx = props.ctx
+    const workspaces = React.useSyncExternalStore(services.workspaces.subscribe, services.workspaces.getSnapshot)
+    const sessions = React.useSyncExternalStore(services.sessions.subscribe, services.sessions.getSnapshot)
+    const sessionId = props.sessionId || findSessionIdInDom()
+    const env = resolveEnvironment(sessionId, workspaces, sessions)
+    const useAccess = props.useWorkspaceAccess
+    const useContextMenu = props.useContextMenu
+    if (typeof props.useProjection === 'function') {
+      return h(HostEnvironmentBadge, { env, ctx, t, sessionId, useProjection: props.useProjection, useAccess, useContextMenu })
+    }
+    return h(EnvironmentBadgeView, { env, host: null, workingDirectory: '', ctx, t, sessionId, useAccess, useContextMenu })
+  }
+
+  ctx.inject(['workspaces', 'sessions'], (scope) => {
+    const services = {
+      workspaces: {
+        subscribe: (listener) => scope.workspaces.list.subscribe(listener),
+        getSnapshot: () => scope.workspaces.list.getSnapshot(),
+      },
+      sessions: {
+        subscribe: (listener) => scope.sessions.list.subscribe(listener),
+        getSnapshot: () => scope.sessions.list.getSnapshot(),
+      },
+    }
+    const Component = (props) => h(EnvironmentBadge, { ...props, services, ctx: scope })
+    scope.slots.inject('conversation.session.header.utilities', () => scope.slots.register({
+      name: 'conversation.session.header.utilities',
+      id: 'dsh-efficient-ui-environment-badge',
+      order: 200,
+      locale: EFFICIENT_UI_NS,
+    }, Component))
+  })
+}
+
 /* dsh-left-chat client extracted into a toggleable module */
 function createLeftAlignModule(require, t, store) {
 
@@ -411,6 +672,73 @@ function createLeftAlignModule(require, t, store) {
 ${ACTIVE} [class*="_column"] {
   margin-left: 0 !important;
   margin-right: auto !important;
+}
+/* DSH 0.4.0 会话右上角「环境」面板：左对齐布局下会错位并遮挡正文。
+   开启左对齐时隐藏该面板与头部开关，环境信息改由顶栏右下方的徽标展示。 */
+[data-session-panel],
+[data-session-panel-toggle] {
+  display: none !important;
+}
+/* 面板隐藏后不再为它让出正文右侧留白。 */
+[data-conversation-content][data-session-panel-reserve] {
+  --dsh-chat-end-reserve: 0px !important;
+}
+/* 环境徽标（原「会话工作区标签」位置，位于会话顶栏右下方）：
+   工作区名 + 编辑入口 · 主目录（名称 + 父目录） · 执行主机。
+   水平右对齐到会话顶栏右缘（左对齐下即会话列右缘）；
+   垂直方向与下方「对话 / 轨迹 / 记录」页签行居中：
+   页签行顶部距 titleRow 底部 10px，16px 文字行中心在其上 8px，
+   徽标高 24px，因此 top 偏移 18 - 12 = 6px。 */
+header [class*="_titleRow"] { position: relative !important; }
+.eu-env-badge{
+  position:absolute;right:0;left:auto;top:100%;margin-top:6px;z-index:3;
+  display:inline-flex;align-items:center;gap:4px;
+  box-sizing:border-box;max-width:min(560px,100%);min-height:24px;
+  padding:2px 6px 2px 8px;border-radius:var(--dsw-radius-sm,6px);
+  background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06));
+  color:var(--dsw-alias-label-secondary,#aaa);
+  font-size:12px;line-height:18px;font-weight:400;
+  white-space:nowrap;overflow:hidden;
+  user-select:text;
+}
+.eu-env-text{
+  min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.eu-env-label{flex:none;}
+.eu-env-value{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.eu-env-sep{flex:none;color:var(--dsw-alias-label-tertiary,#777);}
+.eu-env-folder{
+  display:inline-flex;align-items:center;gap:3px;min-width:0;flex:0 1 auto;
+  overflow:hidden;border-radius:var(--dsw-radius-sm,6px);
+}
+.eu-env-folder:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4d8dff));outline-offset:1px;}
+.eu-env-icon{flex:none;display:inline-flex;align-items:center;}
+.eu-env-folder-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.eu-env-folder-parent{
+  flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-tertiary,#888);
+}
+.eu-env-folder-parent::before{content:"·" / "";padding:0 4px;}
+.eu-env-edit{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;padding:0;border:0;border-radius:var(--dsw-radius-sm,6px);
+  background:transparent;color:inherit;cursor:pointer;
+}
+.eu-env-edit:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eee);}
+.eu-env-edit:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4d8dff));outline-offset:1px;}
+/* 会话框变窄时逐级收缩环境徽标，避免盖住标题或越出会话框：
+   titleRow 是宿主的内联尺寸容器，这里按其宽度响应（不依赖窗口宽度）。 */
+@container (max-width: 640px){
+  .eu-env-host,.eu-env-sep-host{ display:none; }
+}
+@container (max-width: 540px){
+  .eu-env-folder-parent{ display:none; }
+}
+@container (max-width: 460px){
+  .eu-env-label{ display:none; }
+}
+@container (max-width: 360px){
+  .eu-env-badge{ display:none; }
 }
 /* 原版列宽手柄全部屏蔽；左右侧栏仍用宿主原来的分割线拖动。 */
 [data-width-handle],
@@ -1768,6 +2096,11 @@ nav[aria-label="Turn navigation"] {
         } catch (err) {
           console.error('[dsh-left-chat] register 记录 view failed', err)
         }
+        try {
+          registerEnvironmentBadge(ctx, require, t)
+        } catch (err) {
+          console.error('[dsh-efficient-ui] register environment badge failed', err)
+        }
       },
     }
 }
@@ -2991,6 +3324,28 @@ function createSessionRecencyModule(require, t) {
       );
 
       const items = [];
+      // 已完成会话优先显示在上面：有已完成条目时先渲染它们，再渲染进行中会话。
+      // 没有已完成条目时保持原样，只显示进行中会话。
+      done.forEach(function (row) {
+        items.push(h('button', {
+          key: 'd-' + row.id,
+          type: 'button',
+          className: 'dsr-row',
+          'data-kind': 'done',
+          'data-session-id': row.id,
+          title: t('recency.doneTitle', { title: row.title }),
+          onClick: function () { open(row.id); dismiss(row.id); },
+        },
+          h('span', { key: 'dot', className: 'dsr-dot', 'aria-hidden': 'true' }),
+          h('span', { key: 'name', className: 'dsr-name' }, row.title),
+          h('span', { key: 'meta', className: 'dsr-meta' }, relative(row.updatedAt, now)),
+        ));
+      });
+
+      if (active.length > 0 && done.length > 0) {
+        items.push(h('div', { key: 'sep', className: 'dsr-sep', 'aria-hidden': 'true' }));
+      }
+
       active.forEach(function (row) {
         items.push(h('button', {
           key: 'a-' + row.id,
@@ -3005,26 +3360,6 @@ function createSessionRecencyModule(require, t) {
           h('span', { key: 'name', className: 'dsr-name' }, row.title),
           h('span', { key: 'meta', className: 'dsr-meta' },
             row.pending ? pendingLabel(row.pending) : relative(row.updatedAt, now)),
-        ));
-      });
-
-      if (active.length > 0 && done.length > 0) {
-        items.push(h('div', { key: 'sep', className: 'dsr-sep', 'aria-hidden': 'true' }));
-      }
-
-      done.forEach(function (row) {
-        items.push(h('button', {
-          key: 'd-' + row.id,
-          type: 'button',
-          className: 'dsr-row',
-          'data-kind': 'done',
-          'data-session-id': row.id,
-          title: t('recency.doneTitle', { title: row.title }),
-          onClick: function () { open(row.id); dismiss(row.id); },
-        },
-          h('span', { key: 'dot', className: 'dsr-dot', 'aria-hidden': 'true' }),
-          h('span', { key: 'name', className: 'dsr-name' }, row.title),
-          h('span', { key: 'meta', className: 'dsr-meta' }, relative(row.updatedAt, now)),
         ));
       });
 
@@ -4202,111 +4537,6 @@ header [class*="_crumbCurrent"].eu-title-truncated {
   }
 }
 
-/* dsh-efficient-ui —— 当前会话工作区标签模块
- *
- * 在会话头部页签行的右侧空白处靠右显示当前会话所属工作区。
- * 工作区信息来自 Client 的 workspace / session 快照：先按 sessionIds 反查，
- * 子会话沿 parentId 上溯，最后再用 cwd 与工作区路径前缀兜底。
- */
-function createWorkspaceBadgeModule(require, t) {
-  const React = require('react')
-  const h = React.createElement
-
-  const CSS = `
-/* titleRow 带 inline-size containment，可作为本标签的绝对定位参照。 */
-header [class*="_titleRow"] { position: relative !important; }
-.eu-ws-badge{
-  position:absolute;right:0;top:100%;margin-top:10px;z-index:3;
-  box-sizing:border-box;max-width:min(360px,55vw);
-  padding:2px 8px;border-radius:var(--dsw-radius-sm,6px);
-  background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06));
-  color:var(--dsw-alias-label-secondary,#aaa);
-  font-size:12px;line-height:18px;font-weight:400;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  user-select:text;
-}
-@container (max-width: 420px){ .eu-ws-badge{ display:none; } }
-`
-
-  function resolveTitle(sessionId, wsState, sessionState) {
-    if (!sessionId) return ''
-    const items = (wsState && wsState.items) || []
-    const rows = (sessionState && sessionState.byId) || {}
-    const seen = new Set()
-    let cursor = sessionId
-    while (cursor && !seen.has(cursor)) {
-      seen.add(cursor)
-      const byMembership = items.find((ws) => (ws.sessionIds || []).includes(cursor))
-      if (byMembership) return byMembership.title || byMembership.workspaceId || ''
-      const row = rows[cursor]
-      if (row && typeof row.cwd === 'string' && row.cwd) {
-        const byPath = items.find((ws) => typeof ws.path === 'string' && ws.path && row.cwd.indexOf(ws.path) === 0)
-        if (byPath) return byPath.title || byPath.workspaceId || ''
-      }
-      cursor = row && row.parentId ? row.parentId : undefined
-    }
-    return ''
-  }
-
-  function Badge(props) {
-    const services = props.services
-    if (!services) return null
-    const workspaces = React.useSyncExternalStore(services.workspaces.subscribe, services.workspaces.getSnapshot)
-    const sessions = React.useSyncExternalStore(services.sessions.subscribe, services.sessions.getSnapshot)
-    const sessionId = props.sessionId || findSessionIdInDom()
-    const title = resolveTitle(sessionId, workspaces, sessions)
-    if (!title) return null
-    const label = t('header.workspace')
-    return h('span', {
-      className: 'eu-ws-badge',
-      title: label + '：' + title,
-      'data-eu-workspace': title,
-    }, label + '：' + title)
-  }
-
-  /** 插槽不总会透传 sessionId，用头部现有按钮的 id 兜底取当前会话。 */
-  function findSessionIdInDom() {
-    const button = document.querySelector('[data-session-panel-toggle]')
-    if (!button) return ''
-    const id = button.id || ''
-    const prefix = 'dsh-session-panel-toggle-'
-    return id.startsWith(prefix) ? id.slice(prefix.length) : ''
-  }
-
-  return {
-    inject: ['slots', 'workspaces', 'sessions'],
-    apply(ctx) {
-      ctx.effect(() => {
-        const style = document.createElement('style')
-        style.id = 'dsh-eu-workspace-badge'
-        style.textContent = CSS
-        document.head.appendChild(style)
-        return () => { style.remove() }
-      }, 'dsh-efficient-ui: workspace badge styles')
-
-      const services = {
-        workspaces: {
-          subscribe: (listener) => ctx.workspaces.list.subscribe(listener),
-          getSnapshot: () => ctx.workspaces.list.getSnapshot(),
-        },
-        sessions: {
-          subscribe: (listener) => ctx.sessions.list.subscribe(listener),
-          getSnapshot: () => ctx.sessions.list.getSnapshot(),
-        },
-      }
-      const Component = (props) => {
-        return h(Badge, { ...props, services })
-      }
-      ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
-        name: 'conversation.session.header.utilities',
-        id: 'dsh-efficient-ui-workspace-badge',
-        order: 200,
-        locale: EFFICIENT_UI_NS,
-      }, Component))
-    },
-  }
-}
-
 /**
  * 高效UI插件 —— 设置页面与导航图标。
  * 使用宿主主题 token，不依赖任何 Harness Client 包；页面以卡片列表展示每个功能开关。
@@ -4425,7 +4655,6 @@ function applyEfficientUI(ctx, require) {
     { id: 'session-recent', plugin: { ...createSessionRecencyModule(require, t), name: 'dsh-efficient-ui/session-recent' } },
     { id: 'hero-options', plugin: { ...createHeroOptionsModule(require, t, store), name: 'dsh-efficient-ui/hero-options' } },
     { id: 'title-expand', plugin: { ...createTitleExpandModule(require, t), name: 'dsh-efficient-ui/title-expand' } },
-    { id: 'workspace-badge', plugin: { ...createWorkspaceBadgeModule(require, t), name: 'dsh-efficient-ui/workspace-badge' } },
   ]
 
   const fibers = new Map()

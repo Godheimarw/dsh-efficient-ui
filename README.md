@@ -34,6 +34,7 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 - 会话列与输入框左对齐并共享同一内容矩形；
 - 对话列占满中间轨道，右侧栏变宽时自动让出空间；
 - 会话头部增加「记录」页签，可按轮次查看并跳转到历史消息；
+- 隐藏 DSH 0.4.0 会话右上角的「环境」面板及开关，把环境信息（工作区、主目录、执行主机、编辑工作区入口）放到会话顶栏右下方，避免面板在左对齐布局下错位遮挡正文；关闭左对齐后原生面板恢复显示；
 - 左侧分割线、右侧分割线仍使用宿主原生把手拖动，不添加自定义滑杆。
 
 ### 2. 新会话选项展开
@@ -61,10 +62,9 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 截图中「已完成 3」列出了最近结束的三个会话，点击任意一条即可直接打开；点击已结束的条目后，它会从提醒中移除。  
 原生侧栏空间不足时，这条悬浮信息会自动隐藏，不会遮挡原本的界面。
 
-### 5. 标题与工作区信息
+### 5. 会话标题完整显示
 
-- **会话标题完整显示**：标题不再固定截断；只有确实放不下时才出现省略号，悬停或点击可查看完整标题；
-- **会话工作区标签**：在会话头部页签行右侧显示当前会话所属工作区，窄屏时自动隐藏。
+标题不再固定截断；只有确实放不下时才出现省略号，悬停或点击可查看完整标题。
 
 ### 6. 分割线悬停发光
 
@@ -85,7 +85,7 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 
 | 开关 | 说明 |
 |---|---|
-| 会话左对齐 | 对话列与输入框左对齐、共享内容区域，并提供「记录」页签。 |
+| 会话左对齐 | 对话列与输入框左对齐、共享内容区域，提供「记录」页签，并把右上角环境信息（含主目录）迁到会话顶栏右下方。 |
 | 分割线悬停发光 | 鼠标移到左右分割线时让分割线发亮；关闭后不再发亮，仍可拖动。 |
 | 布局记忆 | 记住左/右侧栏、底部面板尺寸与折叠状态，重新打开后恢复。 |
 | 新会话右侧栏记忆 | 记住你上次手动展开/折叠右侧栏的状态，新建会话时自动沿用。 |
@@ -95,7 +95,6 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 | 模式胶囊行 | 单独开关新会话页的模式选择行。 |
 | 模型胶囊行 | 单独开关新会话页的模型选择行。 |
 | 会话标题完整显示 | 取消固定截断宽度；只有真实溢出时才省略，可悬停或点击查看完整标题。 |
-| 会话工作区标签 | 在会话头部页签行右侧显示当前工作区，窄屏自动隐藏。 |
 
 ## 安装与使用
 
@@ -117,6 +116,14 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 插件不依赖 codex-ui 专属属性；没有 codex-ui 时，最近会话悬浮条会在原生侧栏宽度不足时自动隐藏，其余功能正常。
 
 ## 更新日志
+
+### 1.5.0
+
+- 开启「会话左对齐」时隐藏 DSH 0.4.0 右上角的环境面板及其头部开关，避免面板在左对齐布局下排版错乱并遮挡正文。
+- 把环境信息（工作区名称与编辑入口、主目录名称与父目录、执行主机）迁移到会话顶栏右下方原「会话工作区标签」的位置；主目录段支持右键打开原生目录操作菜单；关闭左对齐后恢复原生环境面板。
+- 环境徽标按会话顶栏宽度（宿主内联尺寸容器）逐级收缩：先隐藏执行主机，再隐藏主目录父路径，再隐藏各段标签文字；极窄时整体隐藏，避免遮挡标题或越出会话框。
+- 移除已被环境面板取代的「会话工作区标签」功能开关。
+- 隐藏环境面板时同步取消正文为面板让出的右侧留白。
 
 ### 1.4.0
 
@@ -158,18 +165,18 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 
 ## Highlights
 
-- **Left-aligned chat**: the conversation column and composer share one left-aligned content area; the column fills the middle track between the sidebars, so tables and checklists fit on one screen.
+- **Left-aligned chat**: the conversation column and composer share one left-aligned content area; the column fills the middle track between the sidebars, so tables and checklists fit on one screen. It also hides the DSH 0.4.0 top-right environment panel and moves its environment info (workspace, execution host, edit-workspace entry) below the session header.
 - **Expand new-session options**: workspaces, modes and models are shown as inline capsules directly above the composer.
 - **Layout memory**: remembers sidebar widths, collapsed state, right panel width and bottom panel height.
 - **Recent sessions**: sorts sessions by last activity and shows running/recently finished sessions at the top of the sidebar (hidden gracefully when the native sidebar is too narrow).
-- **Full session title & workspace label**: removes fixed truncation and shows the current workspace in the header tab row.
+- **Full session title**: removes fixed truncation so the title shows in full unless it truly does not fit.
 - **Divider hover glow**: hovering a splitter glows only the divider line; can be disabled in settings while dragging keeps working.
 
 ## Settings switches
 
 | Switch | Description |
 |---|---|
-| Left-aligned chat | Left-aligns the conversation column and composer within one shared content area and adds a Records tab. |
+| Left-aligned chat | Left-aligns the conversation column and composer within one shared content area, adds a Records tab, and moves the top-right environment info below the session header. |
 | Divider hover glow | Glows the divider line when hovering a splitter; turning it off hides the glow while dragging still works. |
 | Layout memory | Remembers the left sidebar width/collapsed state, right panel width and bottom panel height. |
 | New-session right sidebar memory | Remembers your last manual right-sidebar expand/collapse state and applies it to new sessions. |
@@ -179,7 +186,6 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 | Mode capsule row | Toggle the mode row independently. |
 | Model capsule row | Toggle the model row independently. |
 | Full session title | Removes fixed truncation; an ellipsis appears only on real overflow, with hover/click access to the full title. |
-| Session workspace label | Shows the current workspace right-aligned in the header tab row and hides it automatically in narrow layouts. |
 
 ## Install
 
@@ -192,6 +198,14 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 Tested with codex-ui tiled mode, codex-ui mica glass mode, and the native DSH interface without codex-ui. No codex-ui-specific attribute is required.
 
 ## Changelog
+
+### 1.5.0
+
+- When Left-aligned chat is on, hides the DSH 0.4.0 top-right Environment panel and its header toggle, preventing its broken layout from covering the transcript.
+- Moves the environment information (workspace name with edit entry, main folder name and parent folder, execution host) below the session header, where the old workspace label used to be; the main folder opens the native directory menu on right-click, and turning left alignment off restores the native panel.
+- The environment badge reacts to the session header width: it sheds the execution host first, then the main folder's parent path, then the segment labels, and hides entirely when the header is extremely narrow, so it never covers the title or overflows the session frame.
+- Removes the "Session workspace label" switch that the Environment panel had superseded.
+- Cancels the transcript's right-side reserve for the hidden panel.
 
 ### 1.4.0
 

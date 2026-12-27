@@ -95,6 +95,73 @@ ${ACTIVE} [class*="_column"] {
   margin-left: 0 !important;
   margin-right: auto !important;
 }
+/* DSH 0.4.0 会话右上角「环境」面板：左对齐布局下会错位并遮挡正文。
+   开启左对齐时隐藏该面板与头部开关，环境信息改由顶栏右下方的徽标展示。 */
+[data-session-panel],
+[data-session-panel-toggle] {
+  display: none !important;
+}
+/* 面板隐藏后不再为它让出正文右侧留白。 */
+[data-conversation-content][data-session-panel-reserve] {
+  --dsh-chat-end-reserve: 0px !important;
+}
+/* 环境徽标（原「会话工作区标签」位置，位于会话顶栏右下方）：
+   工作区名 + 编辑入口 · 主目录（名称 + 父目录） · 执行主机。
+   水平右对齐到会话顶栏右缘（左对齐下即会话列右缘）；
+   垂直方向与下方「对话 / 轨迹 / 记录」页签行居中：
+   页签行顶部距 titleRow 底部 10px，16px 文字行中心在其上 8px，
+   徽标高 24px，因此 top 偏移 18 - 12 = 6px。 */
+header [class*="_titleRow"] { position: relative !important; }
+.eu-env-badge{
+  position:absolute;right:0;left:auto;top:100%;margin-top:6px;z-index:3;
+  display:inline-flex;align-items:center;gap:4px;
+  box-sizing:border-box;max-width:min(560px,100%);min-height:24px;
+  padding:2px 6px 2px 8px;border-radius:var(--dsw-radius-sm,6px);
+  background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06));
+  color:var(--dsw-alias-label-secondary,#aaa);
+  font-size:12px;line-height:18px;font-weight:400;
+  white-space:nowrap;overflow:hidden;
+  user-select:text;
+}
+.eu-env-text{
+  min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.eu-env-label{flex:none;}
+.eu-env-value{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.eu-env-sep{flex:none;color:var(--dsw-alias-label-tertiary,#777);}
+.eu-env-folder{
+  display:inline-flex;align-items:center;gap:3px;min-width:0;flex:0 1 auto;
+  overflow:hidden;border-radius:var(--dsw-radius-sm,6px);
+}
+.eu-env-folder:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4d8dff));outline-offset:1px;}
+.eu-env-icon{flex:none;display:inline-flex;align-items:center;}
+.eu-env-folder-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.eu-env-folder-parent{
+  flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-tertiary,#888);
+}
+.eu-env-folder-parent::before{content:"·" / "";padding:0 4px;}
+.eu-env-edit{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;padding:0;border:0;border-radius:var(--dsw-radius-sm,6px);
+  background:transparent;color:inherit;cursor:pointer;
+}
+.eu-env-edit:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eee);}
+.eu-env-edit:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4d8dff));outline-offset:1px;}
+/* 会话框变窄时逐级收缩环境徽标，避免盖住标题或越出会话框：
+   titleRow 是宿主的内联尺寸容器，这里按其宽度响应（不依赖窗口宽度）。 */
+@container (max-width: 640px){
+  .eu-env-host,.eu-env-sep-host{ display:none; }
+}
+@container (max-width: 540px){
+  .eu-env-folder-parent{ display:none; }
+}
+@container (max-width: 460px){
+  .eu-env-label{ display:none; }
+}
+@container (max-width: 360px){
+  .eu-env-badge{ display:none; }
+}
 /* 原版列宽手柄全部屏蔽；左右侧栏仍用宿主原来的分割线拖动。 */
 [data-width-handle],
 [data-dcu-width-handle] {
@@ -1450,6 +1517,11 @@ nav[aria-label="Turn navigation"] {
           }
         } catch (err) {
           console.error('[dsh-left-chat] register 记录 view failed', err)
+        }
+        try {
+          registerEnvironmentBadge(ctx, require, t)
+        } catch (err) {
+          console.error('[dsh-efficient-ui] register environment badge failed', err)
         }
       },
     }
