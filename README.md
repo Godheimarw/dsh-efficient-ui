@@ -115,7 +115,15 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 
 插件不依赖 codex-ui 专属属性；没有 codex-ui 时，最近会话悬浮条会在原生侧栏宽度不足时自动隐藏，其余功能正常。
 
+悬浮条始终对齐侧栏的面板列表区域：顶部与第一行面板（如「插件」）对齐，左缘位于最宽的面板标签之后（如「大肥鱼军械库」的「库」之后），右缘与面板行的右边缘对齐，不再覆盖居中的「新会话」行；侧栏确实过窄时才会自动隐藏。
+
 ## 更新日志
+
+### 1.5.1
+
+- 修复未安装 codex-ui 的原生 DSH 界面中「最近会话」悬浮条（进行中 / 已完成）不显示的问题：原生侧栏把「新会话」标签居中，预留其宽度后悬浮条空间不足而被隐藏；现在悬浮条固定对齐面板列表：顶部与第一行面板（插件）对齐、左缘在最宽面板标签之后、右缘与面板行右边缘对齐。
+- 测量侧栏标签与控件时忽略不可见元素（原生「新会话」的快捷键提示、悬停才显示的取消固定按钮），避免悬浮条位置被推偏或右侧留下空位。
+- 调整悬浮条头部内边距与窄宽度阈值，使原生默认 280px 侧栏下也能完整显示「进行中 / 已完成」标题。
 
 ### 1.5.0
 
@@ -197,7 +205,15 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 
 Tested with codex-ui tiled mode, codex-ui mica glass mode, and the native DSH interface without codex-ui. No codex-ui-specific attribute is required.
 
+The dock always aligns with the sidebar's panel list: its top matches the first panel row (e.g. Plugins), its left edge starts after the widest panel label, and its right edge lines up with the panel rows' right edge. It no longer covers the centered New Session row and hides only when the sidebar is genuinely too narrow.
+
 ## Changelog
+
+### 1.5.1
+
+- Fixed the Recent sessions dock (active / finished) not showing in the native DSH UI without codex-ui: the native sidebar centers its New Session label, and reserving that width left no room for the dock. The dock now aligns with the panel list: top with the first panel row (Plugins), left after the widest panel label, right with the panel rows' right edge.
+- Label and control measurement ignores invisible elements (the native New Session shortcut hint and the hover-only unpin action), so the dock is neither pushed past the column nor left with a dead gap on the right.
+- Tuned the dock header padding and narrow threshold so the active / finished header fits in the default 280px native sidebar.
 
 ### 1.5.0
 

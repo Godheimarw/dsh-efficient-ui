@@ -23,18 +23,18 @@ function createSessionRecencyModule(require, t) {
     /** Keeps the strip off the column's outer edge. */
     const GUTTER = 4;
     /** Breathing room between the last row label and the strip. */
-    const LABEL_GAP = 8;
+    const LABEL_GAP = 5;
     /** The sidebar is only worth splitting at this width or wider. */
     const MIN_COLUMN_WIDTH = 180;
     /** Used for the strip's left edge when no label could be measured. */
     const FALLBACK_LABEL_SHARE = 0.34;
     /** Below this the header keeps only the dots and their counts. */
-    const NARROW_WIDTH = 118;
+    const NARROW_WIDTH = 115;
 
     /** Below this the row timestamps are dropped as well. */
     const TIGHT_WIDTH = 92;
     /** Horizontal inset of the header halves, so neither hugs the strip edge. */
-    const HEAD_PAD = 10;
+    const HEAD_PAD = 6;
     /** Where "finished but not opened yet" rows are remembered across reloads. */
     const COMPLETED_KEY = 'dsh-session-recency.completed.v1';
     /** How long a finished session keeps its row before it ages out. */
@@ -172,6 +172,34 @@ function createSessionRecencyModule(require, t) {
     }
 
     /**
+     * True when el (or an ancestor up to root) is currently invisible to the
+     * user: aria-hidden, display:none, visibility:hidden or opacity:0. The
+     * native sidebar keeps its New Session shortcut and the panel unpin action
+     * in the DOM at opacity 0 (they only fade in on hover), so counting them
+     * would push the dock off the column or leave a dead gap beside it.
+     */
+    function hiddenElement(el, root) {
+      let node = el;
+      while (node) {
+        if (node.getAttribute && node.getAttribute('aria-hidden') === 'true') return true;
+        try {
+          const style = window.getComputedStyle(node);
+          if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return true;
+          if (style.opacity !== '' && Number(style.opacity) === 0) return true;
+        } catch (error) {
+          // Detached node or no layout engine: keep measuring it.
+        }
+        if (node === root) break;
+        node = node.parentElement;
+      }
+      return false;
+    }
+
+    function hiddenText(node, root) {
+      return hiddenElement(node.parentElement, root);
+    }
+
+    /**
      * Right edge of the visible text inside el, or null when el has no text.
      * Walking text nodes (rather than the element box) keeps SVG icons and
      * other non-label controls from inflating the measured label edge.
@@ -184,7 +212,7 @@ function createSessionRecencyModule(require, t) {
           const walker = document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */);
           let node = walker.nextNode();
           while (node) {
-            if (node.nodeValue && node.nodeValue.trim() !== '') {
+            if (node.nodeValue && node.nodeValue.trim() !== '' && !hiddenText(node, el)) {
               const range = document.createRange();
               range.selectNodeContents(node);
               const rects = range.getClientRects();
@@ -260,9 +288,32 @@ function createSessionRecencyModule(require, t) {
         if (el.closest('.dcu-sb-row')) continue;
         if ((el.textContent || '').trim() !== '') continue;
         if (el.getClientRects().length === 0) continue;
+        // Hover-only controls (the native unpin action) are not laid out as
+        // part of the resting sidebar; let the strip align with the rows.
+        if (hiddenElement(el, block.el)) continue;
         const rect = el.getBoundingClientRect();
         if (rect.height <= 0 || rect.width <= 0) continue;
         if (best === null || rect.left < best) best = rect.left;
+      }
+      return best;
+    }
+
+    /** Right edge of the widest visible row in the block, in viewport pixels. */
+    function rowRight(block) {
+      let best = null;
+      let rows = [];
+      try {
+        rows = block.el.querySelectorAll('.dcu-sb-row, button');
+      } catch (error) {
+        rows = [];
+      }
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        if (row.closest(ACCORDION_SELECTOR)) continue;
+        if (row.getClientRects().length === 0) continue;
+        const rect = row.getBoundingClientRect();
+        if (rect.height <= 0 || rect.width <= 0) continue;
+        if (best === null || rect.right > best) best = rect.right;
       }
       return best;
     }
@@ -299,37 +350,64 @@ function createSessionRecencyModule(require, t) {
 
       const newRow = firstLaidOut(NEW_SESSION_SELECTORS);
       const newRect = newRow ? newRow.rect : null;
-      const top = newRect && newRect.top < listRect.top ? newRect.top : listRect.top;
-      const bottom = blockBottom(block, top);
-      const height = Math.round(bottom - top);
-      if (height < MIN_HEIGHT) return null;
+      const fallback = colRect.left + colRect.width * FALLBACK_LABEL_SHARE;
 
       // The strip starts past the text the rows already show. The rows keep their
       // own width, so a narrow column yields a narrow strip, not narrower buttons.
-      // The native sidebar centers the New Session label, so it can reach
-      // farther right than every left-aligned panel label; measure it too.
-      const newLabel = newRow ? (newRow.el.querySelector('.dcu-sb-title') || newRow.el) : null;
-      const measured = labelRight(block, newLabel);
-      const fallback = colRect.left + colRect.width * FALLBACK_LABEL_SHARE;
-      const startLeft = Math.round((measured === null ? fallback : measured) + LABEL_GAP);
+      const panelEdge = labelRight(block, null);
+
       // Line the strip's right edge up with the rows and the Tasks/Channels tabs
       // instead of the column's painted edge; GUTTER only clamps a runaway rect.
-      const aligned = Math.round(block.rect.right);
+      const rowsEdge = rowRight(block);
+      const aligned = Math.round(rowsEdge === null ? block.rect.right : rowsEdge);
       let right = Math.min(aligned, Math.round(colRect.right - GUTTER));
       const controls = controlLeft(block);
       if (controls !== null) right = Math.min(right, Math.round(controls - LABEL_GAP));
-      const width = right - startLeft;
-      if (width < MIN_WIDTH) return null;
 
-      return {
-        left: startLeft,
-        top: Math.round(top),
-        width: width,
-        height: height,
-        column: column,
-        narrow: width < NARROW_WIDTH,
-        tight: width < TIGHT_WIDTH,
-      };
+      // Two vertical spans are possible, in order of preference:
+      // 1. Only the panel block: top aligns with the first panel row (Plugins)
+      //    and left starts past the widest panel label. The New Session label
+      //    is centered (or otherwise wider than the panel labels), so keeping
+      //    its row would push the strip right and cover its text.
+      // 2. From the New Session row down through the panel block. Used only
+      //    when the panel block alone is too short to hold the strip.
+      const spans = [];
+      spans.push({
+        top: Math.round(listRect.top),
+        left: Math.round((panelEdge === null ? fallback : panelEdge) + LABEL_GAP),
+      });
+      if (newRect && newRect.top < listRect.top) {
+        // The native sidebar centers the New Session label, so it can reach
+        // farther right than every left-aligned panel label; measure it too.
+        const newLabel = newRow.el.querySelector('.dcu-sb-title') || newRow.el;
+        const newEdge = textRight(newLabel);
+        const measured = newEdge === null
+          ? panelEdge
+          : (panelEdge === null ? newEdge : Math.max(panelEdge, newEdge));
+        spans.push({
+          top: Math.round(newRect.top),
+          left: Math.round((measured === null ? fallback : measured) + LABEL_GAP),
+        });
+      }
+
+      for (let i = 0; i < spans.length; i += 1) {
+        const span = spans[i];
+        const bottom = blockBottom(block, span.top);
+        const height = Math.round(bottom - span.top);
+        if (height < MIN_HEIGHT) continue;
+        const width = right - span.left;
+        if (width < MIN_WIDTH) continue;
+        return {
+          left: span.left,
+          top: span.top,
+          width: width,
+          height: height,
+          column: column,
+          narrow: width < NARROW_WIDTH,
+          tight: width < TIGHT_WIDTH,
+        };
+      }
+      return null;
     }
 
     /** Mark the column while the strip is mounted, so the scoped CSS applies. */
