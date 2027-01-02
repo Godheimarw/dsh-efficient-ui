@@ -2879,6 +2879,22 @@ function createSessionRecencyModule(require, t) {
     }
 
     /**
+     * codex-ui draws its own sidebar with dcu-* classes; the native DSH sidebar
+     * has none. Its New Session row is left-aligned, so the strip can start at
+     * the top row (as it did before the native-only alignment fix). The native
+     * sidebar centers that label, so there the strip must start at the panel
+     * list instead.
+     */
+    function isCodexSidebar() {
+      return !!firstMatch([
+        'nav[data-dcu-sb-root]',
+        '[data-dcu-sb-root]',
+        '[data-dcu-sidebar-active]',
+        '.dcu-sb-row',
+      ]);
+    }
+
+    /**
      * Bottom of the top row block: the last row button that is not inside the
      * More menu's accordion. The accordion grows when More is expanded, and the
      * strip should stay anchored to the rows rather than stretch with it.
@@ -3098,16 +3114,18 @@ function createSessionRecencyModule(require, t) {
 
       // Two vertical spans are possible, in order of preference:
       // 1. Only the panel block: top aligns with the first panel row (Plugins)
-      //    and left starts past the widest panel label. The New Session label
-      //    is centered (or otherwise wider than the panel labels), so keeping
-      //    its row would push the strip right and cover its text.
-      // 2. From the New Session row down through the panel block. Used only
-      //    when the panel block alone is too short to hold the strip.
-      const spans = [];
-      spans.push({
+      //    and left starts past the widest panel label. The native sidebar
+      //    centers the New Session label, so keeping its row would push the
+      //    strip right and cover its text.
+      // 2. From the New Session row down through the panel block: codex-ui's
+      //    New Session row is left-aligned, so the strip keeps its original
+      //    top alignment there. Native uses this only as a fallback when the
+      //    panel block alone is too short to hold the strip.
+      const panelSpan = {
         top: Math.round(listRect.top),
         left: Math.round((panelEdge === null ? fallback : panelEdge) + LABEL_GAP),
-      });
+      };
+      let fullSpan = null;
       if (newRect && newRect.top < listRect.top) {
         // The native sidebar centers the New Session label, so it can reach
         // farther right than every left-aligned panel label; measure it too.
@@ -3116,11 +3134,14 @@ function createSessionRecencyModule(require, t) {
         const measured = newEdge === null
           ? panelEdge
           : (panelEdge === null ? newEdge : Math.max(panelEdge, newEdge));
-        spans.push({
+        fullSpan = {
           top: Math.round(newRect.top),
           left: Math.round((measured === null ? fallback : measured) + LABEL_GAP),
-        });
+        };
       }
+      const spans = isCodexSidebar()
+        ? (fullSpan ? [fullSpan, panelSpan] : [panelSpan])
+        : (fullSpan ? [panelSpan, fullSpan] : [panelSpan]);
 
       for (let i = 0; i < spans.length; i += 1) {
         const span = spans[i];

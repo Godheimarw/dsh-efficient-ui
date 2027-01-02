@@ -115,9 +115,19 @@ DSH 原生界面为了居中阅读，会在对话列两侧留下较大的空白�
 
 插件不依赖 codex-ui 专属属性；没有 codex-ui 时，最近会话悬浮条会在原生侧栏宽度不足时自动隐藏，其余功能正常。
 
-悬浮条始终对齐侧栏的面板列表区域：顶部与第一行面板（如「插件」）对齐，左缘位于最宽的面板标签之后（如「大肥鱼军械库」的「库」之后），右缘与面板行的右边缘对齐，不再覆盖居中的「新会话」行；侧栏确实过窄时才会自动隐藏。
+悬浮条会按侧栏类型分别对齐：
+
+- **有 codex-ui**：保持原来的位置，顶部与「新会话」行对齐，左缘位于最宽标签之后，右缘与面板行右边缘对齐；
+- **无 codex-ui（原生侧栏）**：顶部与第一行面板（如「插件」）对齐，左缘位于最宽的面板标签之后（如「大肥鱼军械库」的「库」之后），不再覆盖居中的「新会话」行。
+
+两种情况下侧栏确实过窄时才会自动隐藏。
 
 ## 更新日志
+
+### 1.5.2
+
+- 修复开启 codex-ui 后「最近会话」悬浮条位置与之前不一致的问题：悬浮条改为区分侧栏类型——有 codex-ui 时仍从「新会话」行顶部开始；无 codex-ui 的原生侧栏仍从第一行面板（插件）顶部开始。
+- 两种环境都保持左缘跟随最宽标签尾部、右缘与面板行右边缘对齐。
 
 ### 1.5.1
 
@@ -205,9 +215,19 @@ A set of optional interface enhancements for the DeepSeek Harness web UI. The go
 
 Tested with codex-ui tiled mode, codex-ui mica glass mode, and the native DSH interface without codex-ui. No codex-ui-specific attribute is required.
 
-The dock always aligns with the sidebar's panel list: its top matches the first panel row (e.g. Plugins), its left edge starts after the widest panel label, and its right edge lines up with the panel rows' right edge. It no longer covers the centered New Session row and hides only when the sidebar is genuinely too narrow.
+The dock aligns differently for each sidebar type:
+
+- **With codex-ui**: keeps its original position — top aligned with the New Session row, left edge after the widest label, right edge aligned with the panel rows.
+- **Without codex-ui (native sidebar)**: top aligned with the first panel row (e.g. Plugins), left edge after the widest panel label, so it no longer covers the centered New Session row.
+
+In both cases it hides only when the sidebar is genuinely too narrow.
 
 ## Changelog
+
+### 1.5.2
+
+- Fixed the dock position changing after codex-ui was enabled: the dock now distinguishes sidebar types — with codex-ui it starts at the New Session row top again; without codex-ui (native sidebar) it still starts at the first panel row (Plugins).
+- In both environments the left edge follows the widest label and the right edge lines up with the panel rows.
 
 ### 1.5.1
 
